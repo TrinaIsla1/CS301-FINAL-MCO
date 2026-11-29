@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-navy-50: #eef3fa;
+  --color-navy-100: #dbe6f4;
+  --color-navy-600: #1d4373;
+  --color-navy-700: #13315c;
+  --color-navy-900: #0b2545;
+}
+
+body { @apply bg-slate-50 text-slate-800 antialiased; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+}

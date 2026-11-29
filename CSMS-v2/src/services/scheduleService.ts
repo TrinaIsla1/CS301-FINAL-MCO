@@ -1,0 +1,42 @@
+import { supabase } from "../lib/supabase";
+import type { ScheduleRow } from "../types/database";
+import { describeScheduleError } from "../utils/scheduleValidation";
+
+export const SCHEDULE_SELECT =
+  "*, subjects(subject_code, subject_name, required_room_type), instructors(full_name), " +
+  "rooms(room_code, room_name, room_type), sections(section_name, programs(program_code), year_levels(year_number))";
+
+export interface ScheduleInput {
+  subject_id: string; instructor_id: string; section_id: string; room_id: string; semester_id: string;
+  day_of_week: number; start_time: string; end_time: string;
+}
+
+export async function listSchedules(semesterId: string) {
+  const { data, error } = await supabase
+    .from("schedules").select(SCHEDULE_SELECT).eq("semester_id", semesterId)
+    .order("day_of_week").order("start_time");
+  if (error) throw error;
+  return (data ?? []) as any[];
+}
+
+export async function createSchedule(input: ScheduleInput) {
+  const { error } = await supabase.from("schedules").insert(input);
+  if (error) throw new Error(describeScheduleError(error));
+}
+
+export async function updateSchedule(id: string, input: ScheduleInput) {
+  const { error } = await supabase.from("schedules").update(input).eq("id", id);
+  if (error) throw new Error(describeScheduleError(error));
+}
+
+export async function setScheduleActive(id: string, is_active: boolean) {
+  const { error } = await supabase.from("schedules").update({ is_active }).eq("id", id);
+  if (error) throw new Error(describeScheduleError(error));
+}
+
+/** Instructor / student feed (the server decides which rows the caller may see). */
+export async function fetchMySchedule(semesterId?: string): Promise<ScheduleRow[]> {
+  const { data, error } = await supabase.rpc("my_schedule", { p_semester: semesterId ?? null });
+  if (error) throw error;
+  return (data ?? []) as ScheduleRow[];
+}
