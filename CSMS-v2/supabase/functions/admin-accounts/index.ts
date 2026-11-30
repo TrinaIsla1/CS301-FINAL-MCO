@@ -1,6 +1,6 @@
 // Edge Function: admin-accounts
-// Admin-only. Creates login accounts for students / instructors with a GENERATED initial password,
-// or issues a fresh initial password for an existing account. The person signs in with the email on
+// Admin-only. Creates login accounts for students / instructors with a FIXED default initial password
+// (same for everyone), or resets an existing account back to that default password. The person signs in with the email on
 // their record + that password and is forced to choose their own password straight away
 // (profiles.must_change_password, see migration 0007). No email verification is involved: email
 // ownership is only verified later, when they change their email from their profile.
@@ -33,33 +33,16 @@ const KINDS = {
 type Kind = keyof typeof KINDS
 
 const MAX_IDS = 50
-const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ' // no I / O
-const LOWER = 'abcdefghijkmnopqrstuvwxyz' // no l
-const DIGIT = '23456789' // no 0 / 1
-const ALL = UPPER + LOWER + DIGIT
 
-// Uniform random integer in [0, n) from the CSPRNG (rejection sampling: no modulo bias).
-function randInt(n: number): number {
-  const buf = new Uint32Array(1)
-  const limit = Math.floor(2 ** 32 / n) * n
-  let x: number
-  do {
-    crypto.getRandomValues(buf)
-    x = buf[0]
-  } while (x >= limit)
-  return x % n
-}
-const pick = (set: string) => set[randInt(set.length)]
+// Fixed initial password shared by every newly created / reset account.
+// Override without touching code:  supabase secrets set DEFAULT_INITIAL_PASSWORD="YourPassword"
+// Must be at least 8 characters (the app enforces 8 on password change).
+const DEFAULT_PASSWORD =
+  Deno.env.get('DEFAULT_INITIAL_PASSWORD') || 'Csms@12345'
 
-// 10 characters, at least one upper / lower / digit, easy to read out loud (no look-alike characters).
-function generatePassword(length = 10): string {
-  const chars = [pick(UPPER), pick(LOWER), pick(DIGIT)]
-  while (chars.length < length) chars.push(pick(ALL))
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = randInt(i + 1)
-    ;[chars[i], chars[j]] = [chars[j], chars[i]]
-  }
-  return chars.join('')
+// Every account still has must_change_password = true, so this default only works for the first sign-in.
+function generatePassword(): string {
+  return DEFAULT_PASSWORD
 }
 
 Deno.serve(async (req) => {
@@ -74,9 +57,13 @@ Deno.serve(async (req) => {
   )
 
   // ---- caller must be a signed-in, active admin ----
-  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+  const token = (req.headers.get('Authorization') ?? '').replace(
+    /^Bearer\s+/i,
+    '',
+  )
   const { data: caller, error: callerErr } = await admin.auth.getUser(token)
-  if (callerErr || !caller?.user) return reply(401, { error: 'Please sign in again.' })
+  if (callerErr || !caller?.user)
+    return reply(401, { error: 'Please sign in again.' })
   const { data: prof } = await admin
     .from('profiles')
     .select('role, is_active')
@@ -98,53 +85,100 @@ Deno.serve(async (req) => {
 
   // ---------------- reset: new initial password for an existing account ----------------
   if (body.action === 'reset') {
-    const { data: rec } = await admin.from(table).select(cols).eq('id', String(body.id ?? '')).maybeSingle()
+    const { data: rec } = await admin
+      .from(table)
+      .select(cols)
+      .eq('id', String(body.id ?? ''))
+      .maybeSingle()
     // deno-lint-ignore no-explicit-any
     const r = rec as any
     if (!r) return reply(404, { error: 'Record not found.' })
-    if (!r.auth_user_id) return reply(422, { error: 'This person has no account yet. Use "Create accounts" instead.' })
-    if (!r.is_active) return reply(422, { error: 'This record is archived. Restore it first.' })
+    if (!r.auth_user_id)
+      return reply(422, {
+        error: 'This person has no account yet. Use "Create accounts" instead.',
+      })
+    if (!r.is_active)
+      return reply(422, { error: 'This record is archived. Restore it first.' })
 
     const password = generatePassword()
-    const { data: upd, error: updErr } = await admin.auth.admin.updateUserById(r.auth_user_id, { password })
-    if (updErr || !upd?.user) return reply(422, { error: updErr?.message ?? 'Could not reset the password.' })
-    await admin.from('profiles').update({ must_change_password: true }).eq('id', r.auth_user_id)
+    const { data: upd, error: updErr } = await admin.auth.admin.updateUserById(
+      r.auth_user_id,
+      { password },
+    )
+    if (updErr || !upd?.user)
+      return reply(422, {
+        error: updErr?.message ?? 'Could not reset the password.',
+      })
+    await admin
+      .from('profiles')
+      .update({ must_change_password: true })
+      .eq('id', r.auth_user_id)
 
     // upd.user.email is the CURRENT login email (it may differ from the record if they changed it)
     return reply(200, {
-      accounts: [{ id: r.id, identifier: r[idCol], full_name: r.full_name, email: upd.user.email, password }],
+      accounts: [
+        {
+          id: r.id,
+          identifier: r[idCol],
+          full_name: r.full_name,
+          email: upd.user.email,
+          password,
+        },
+      ],
       skipped: [],
     })
   }
 
   // ---------------- provision: create accounts ----------------
-  if (body.action !== 'provision') return reply(400, { error: 'Invalid request' })
+  if (body.action !== 'provision')
+    return reply(400, { error: 'Invalid request' })
   const ids = Array.isArray(body.ids) ? body.ids.map(String) : []
   if (ids.length === 0 || ids.length > MAX_IDS)
-    return reply(400, { error: `Send between 1 and ${MAX_IDS} records at a time.` })
+    return reply(400, {
+      error: `Send between 1 and ${MAX_IDS} records at a time.`,
+    })
 
   const accounts: Record<string, unknown>[] = []
   const skipped: { identifier: string; reason: string }[] = []
 
   for (const id of ids) {
-    const { data: rec } = await admin.from(table).select(cols).eq('id', id).maybeSingle()
+    const { data: rec } = await admin
+      .from(table)
+      .select(cols)
+      .eq('id', id)
+      .maybeSingle()
     // deno-lint-ignore no-explicit-any
     const r = rec as any
-    if (!r) { skipped.push({ identifier: id, reason: 'Record not found.' }); continue }
+    if (!r) {
+      skipped.push({ identifier: id, reason: 'Record not found.' })
+      continue
+    }
     const who = String(r[idCol])
-    if (!r.is_active) { skipped.push({ identifier: who, reason: 'Archived / inactive.' }); continue }
-    if (r.auth_user_id) { skipped.push({ identifier: who, reason: 'Already has an account.' }); continue }
-    const email = String(r.email ?? '').trim().toLowerCase()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { skipped.push({ identifier: who, reason: 'No valid email on the record.' }); continue }
+    if (!r.is_active) {
+      skipped.push({ identifier: who, reason: 'Archived / inactive.' })
+      continue
+    }
+    if (r.auth_user_id) {
+      skipped.push({ identifier: who, reason: 'Already has an account.' })
+      continue
+    }
+    const email = String(r.email ?? '')
+      .trim()
+      .toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      skipped.push({ identifier: who, reason: 'No valid email on the record.' })
+      continue
+    }
 
     const password = generatePassword()
     // email_confirm: true -> usable immediately, no verification email.
-    const { data: created, error: createErr } = await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { full_name: r.full_name },
-    })
+    const { data: created, error: createErr } =
+      await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: r.full_name },
+      })
     if (createErr || !created?.user) {
       skipped.push({
         identifier: who,
@@ -158,10 +192,17 @@ Deno.serve(async (req) => {
 
     // claim the record (only if still unclaimed)
     const { data: claimed, error: claimErr } = await admin
-      .from(table).update({ auth_user_id: userId }).eq('id', r.id).is('auth_user_id', null).select('id')
+      .from(table)
+      .update({ auth_user_id: userId })
+      .eq('id', r.id)
+      .is('auth_user_id', null)
+      .select('id')
     if (claimErr || !claimed?.length) {
       await admin.auth.admin.deleteUser(userId)
-      skipped.push({ identifier: who, reason: 'Could not link the account (try again).' })
+      skipped.push({
+        identifier: who,
+        reason: 'Could not link the account (try again).',
+      })
       continue
     }
 
@@ -176,11 +217,20 @@ Deno.serve(async (req) => {
       .eq('id', userId)
     if (profErr) {
       await admin.auth.admin.deleteUser(userId) // also releases the claim (auth_user_id is ON DELETE SET NULL)
-      skipped.push({ identifier: who, reason: 'Could not finish setting up the account (try again).' })
+      skipped.push({
+        identifier: who,
+        reason: 'Could not finish setting up the account (try again).',
+      })
       continue
     }
 
-    accounts.push({ id: r.id, identifier: who, full_name: r.full_name, email, password })
+    accounts.push({
+      id: r.id,
+      identifier: who,
+      full_name: r.full_name,
+      email,
+      password,
+    })
   }
 
   return reply(200, { accounts, skipped })
