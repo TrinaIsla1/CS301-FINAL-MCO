@@ -9,7 +9,8 @@ import { inputCls, labelCls } from "../forms/inputStyles";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Switch the login email: enter the new address -> a 6-digit code is sent to it -> enter the code.
- *  The current (school) email keeps working until the code is verified. */
+ *  This is where email ownership is verified (registration needs no code). Used by students and instructors.
+ *  The email you were given keeps working until the code is verified. */
 export default function ChangeEmailCard() {
   const { session } = useAuth();
   const current = session?.user.email ?? "";
@@ -55,7 +56,7 @@ export default function ChangeEmailCard() {
   return (
     <div className="max-w-xl rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="mb-1 text-lg font-semibold text-navy-900">Sign-in email</h2>
-      <p className="mb-3 text-sm text-slate-600">Currently <b>{current}</b>. You can switch to a personal email; we'll send a code there to confirm it's yours.</p>
+      <p className="mb-3 text-sm text-slate-600">Currently <b>{current}</b>. You can switch to a personal email; we'll send a code there to confirm it's yours. Until you do, keep signing in with the email you were given.</p>
 
       {step === "idle" && (
         <form onSubmit={sendCode} className="space-y-3">

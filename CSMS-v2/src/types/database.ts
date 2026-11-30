@@ -1,7 +1,7 @@
 export type Role = "admin" | "instructor" | "student";
 export type RoomType = "lecture" | "laboratory" | "other";
 
-export interface Profile { id: string; full_name: string; role: Role; email: string | null; is_active: boolean; created_at: string }
+export interface Profile { id: string; full_name: string; role: Role; email: string | null; is_active: boolean; created_at: string; must_change_password: boolean }
 export interface Program { id: string; program_code: string; program_name: string; is_active: boolean }
 export interface YearLevel { id: string; year_number: number; year_name: string }
 export interface Section { id: string; program_id: string; year_level_id: string; section_name: string; is_active: boolean }

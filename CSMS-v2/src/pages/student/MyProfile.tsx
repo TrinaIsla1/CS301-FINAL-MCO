@@ -4,6 +4,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import ProfileCard from "../../components/shared/ProfileCard";
 import Spinner from "../../components/ui/Spinner";
 import ChangeEmailCard from "../../components/shared/ChangeEmailCard";
+import ChangePasswordCard from "../../components/shared/ChangePasswordCard";
 
 export default function MyProfile() {
   const { session } = useAuth();
@@ -17,6 +18,7 @@ export default function MyProfile() {
         ["Program", r ? `${r.programs?.program_code} – ${r.programs?.program_name}` : null],
         ["Year level", r?.year_levels?.year_name], ["Section", r?.sections?.section_name]]} />
       <ChangeEmailCard />
+      <ChangePasswordCard />
     </div>
   );
 }

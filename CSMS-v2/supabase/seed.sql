@@ -37,6 +37,8 @@ on conflict do nothing;
 --
 --   update public.profiles set role = 'admin' where email = 'you@example.com';
 --
--- Instructors: admin adds an instructor record (with the instructor's email) in the app;
--- the instructor then signs up/logs in with that email and the account is linked automatically.
+-- Students / instructors: the admin adds the roster rows / instructor records (with their emails) in the
+-- app, then clicks "Create accounts" on the Students / Instructors page. Each person receives their email
+-- + a generated initial password and must choose their own password at first sign-in.
+-- (Needs the `admin-accounts` Edge Function deployed, see README.)
 -- ---------------------------------------------------------------------

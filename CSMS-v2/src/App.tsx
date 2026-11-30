@@ -9,8 +9,6 @@ import InstructorLayout from "./layouts/InstructorLayout";
 import StudentLayout from "./layouts/StudentLayout";
 
 import Login from "./pages/auth/Login";
-import StudentRegister from "./pages/auth/StudentRegister";
-import VerifyEmail from "./pages/auth/VerifyEmail";
 import ResetPassword from "./pages/auth/ResetPassword";
 
 import AdminDashboard from "./pages/admin/Dashboard";
@@ -45,8 +43,6 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<StudentRegister />} />
-      <Route path="/verify" element={<VerifyEmail />} />
       <Route path="/reset-password" element={<ResetPassword />} />
 
       <Route element={<ProtectedRoute />}>

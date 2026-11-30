@@ -42,6 +42,8 @@ interface Props {
   allowArchive?: boolean;
   /** extra buttons next to "Add" */
   toolbar?: ReactNode;
+  /** extra icon buttons in each row's Actions cell */
+  rowActions?: (row: any) => ReactNode;
   singular?: string;
   embedded?: boolean;
 }
@@ -50,7 +52,7 @@ const PAGE_SIZE = 10;
 
 export default function ResourcePage({
   title, subtitle, table, select = "*", orderBy, columns, fields,
-  allowCreate = true, allowArchive = true, toolbar, singular = "record", embedded = false,
+  allowCreate = true, allowArchive = true, toolbar, rowActions, singular = "record", embedded = false,
 }: Props) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -186,6 +188,7 @@ export default function ResourcePage({
                 <tr key={row.id} className={`border-t border-slate-100 ${row.is_active === false ? "opacity-60" : ""}`}>
                   {columns.map((c) => <td key={c.key} className="px-4 py-2">{cell(row, c)}</td>)}
                   <td className="whitespace-nowrap px-4 py-2 text-right">
+                    {rowActions?.(row)}
                     <button onClick={() => openForm(row)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Edit"><Pencil className="h-4 w-4" /></button>
                     {allowArchive && "is_active" in row && (
                       <button onClick={() => toggle.mutate(row)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100" aria-label={row.is_active ? "Archive" : "Restore"}>

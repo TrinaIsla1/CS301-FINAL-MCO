@@ -15,47 +15,6 @@ export async function logout() {
   if (error) throw error
 }
 
-/** Student self-registration, no email verification. The `register-student` Edge Function checks the student number + email
- *  against the roster, creates an already-confirmed account and links it; then we sign the student straight in. */
-export async function registerStudent(
-  studentNumber: string,
-  email: string,
-  password: string,
-) {
-  const { error } = await supabase.functions.invoke('register-student', {
-    body: {
-      student_number: studentNumber.trim(),
-      email: email.trim(),
-      password,
-    },
-  })
-  if (error) {
-    const res = (error as { context?: Response }).context
-    let detail = error.message // e.g. "Failed to send a request to the Edge Function"
-    if (res && typeof res.text === 'function') {
-      detail = `HTTP ${res.status}: ${await res.text().catch(() => '')}`
-    }
-    throw new Error(detail)
-  }
-  await login(email.trim(), password)
-}
-
-/** Confirm sign-up with the 6-digit code from the email (needs {{ .Token }} in the Confirm signup template). */
-export async function verifySignupCode(email: string, token: string) {
-  const { data, error } = await supabase.auth.verifyOtp({
-    email,
-    token,
-    type: 'signup',
-  })
-  if (error) throw error
-  return data
-}
-
-export async function resendSignupCode(email: string) {
-  const { error } = await supabase.auth.resend({ type: 'signup', email })
-  if (error) throw error
-}
-
 export async function requestPasswordReset(email: string) {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${window.location.origin}/reset-password`,
@@ -65,6 +24,14 @@ export async function requestPasswordReset(email: string) {
 
 export async function updatePassword(password: string) {
   const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw error
+}
+
+/** Choose your own password (replacing the one an admin issued) and lift the "must change password" gate.
+ *  Supabase rejects a new password that equals the current one, so the issued password cannot be kept. */
+export async function changeInitialPassword(password: string) {
+  await updatePassword(password)
+  const { error } = await supabase.rpc('complete_password_change')
   if (error) throw error
 }
 
@@ -100,7 +67,8 @@ export async function hasLinkedStudentRecord(userId: string): Promise<boolean> {
   return !!data
 }
 
-/** Start an email change. Supabase sends a 6-digit code to the NEW address (see README: "Secure email change" must be OFF,
+/** Start an email change (students AND instructors). This is the ONLY point where email ownership is verified:
+ *  Supabase sends a 6-digit code to the NEW address (see README: "Confirm email" must be ON and "Secure email change" OFF,
  *  otherwise a second confirmation is also required from the old address). The login email stays the old one until verified. */
 export async function requestEmailChange(newEmail: string) {
   const { error } = await supabase.auth.updateUser({ email: newEmail })

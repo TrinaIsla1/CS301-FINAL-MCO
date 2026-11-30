@@ -24,9 +24,8 @@ export default function Login() {
   const onSubmit = async (v: Values) => {
     setError("");
     try { await login(v.email, v.password); }
-    catch (e) {
-      const msg = (e as Error).message;
-      setError(msg.toLowerCase().includes("not confirmed") ? "Please verify your email first." : "Invalid email or password.");
+    catch {
+      setError("Invalid email or password.");
     }
   };
 
@@ -46,9 +45,10 @@ export default function Login() {
         {error && <Alert>{error}</Alert>}
         <Button type="submit" disabled={isSubmitting} className="w-full justify-center">{isSubmitting ? "Signing in…" : "Sign in"}</Button>
       </form>
-      <div className="mt-4 flex justify-between text-sm">
+      <p className="mt-4 text-xs text-slate-500">First time? Sign in with the email and temporary password given to you. You'll be asked to choose your own password right after.</p>
+      <div className="mt-3 text-sm">
         <Link to="/reset-password" className="text-teal-700 hover:underline">Forgot password?</Link>
-        <Link to="/register" className="text-teal-700 hover:underline">Student registration</Link>
+        <span className="ml-2 text-xs text-slate-500">(Can't receive the email? Ask an administrator to reset it.)</span>
       </div>
     </AuthCard>
   );

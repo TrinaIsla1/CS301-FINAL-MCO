@@ -12,17 +12,25 @@ npm run dev
 
 ## 2. Set up Supabase
 1. Create a project at supabase.com.
-2. SQL Editor → run, in order: `supabase/migrations/0001_schema.sql`, `0002_functions.sql`, `0003_rls.sql`, `0004_hardening.sql`, `0005_email_change.sql`, `0006_semester_rules.sql` (existing databases: just run whichever of 0004–0006 you haven't yet), then (optional) `supabase/seed.sql`.
-3. **Authentication → Email**: keep "Confirm email" ON. In **Email Templates → Confirm signup**, show the code:
-   `<h2>Your verification code</h2><p>{{ .Token }}</p>` (the app's /verify page asks for this 6-digit code).
-   For **changing email** (Profile → Change email): in **Authentication → Email**, turn **OFF "Secure email change"** (otherwise Supabase also demands a confirmation from the old address and the single-code flow won't work), and set the **Change Email Address** template to the same code body: `<h2>Your verification code</h2><p>{{ .Token }}</p>`.
-4. **Authentication → URL Configuration**: add your site URL and `http://localhost:5173/reset-password` as redirect URLs.
-5. **First admin**: sign up in the app (or the Supabase dashboard), then run
+2. SQL Editor → run, in order: `supabase/migrations/0001_schema.sql`, `0002_functions.sql`, `0003_rls.sql`, `0004_hardening.sql`, `0005_email_change.sql`, `0006_semester_rules.sql`, `0007_initial_passwords.sql` (existing databases: just run whichever of 0004–0007 you haven't yet), then (optional) `supabase/seed.sql`.
+3. **Deploy the account Edge Function** (Supabase CLI, project linked): `supabase functions deploy admin-accounts --no-verify-jwt`.
+   It checks the caller itself and only lets an active admin use it. (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided automatically; never put the service-role key in `.env`.)
+   If you deployed the older `register-student` / `register-instructor` functions, **delete them** (`supabase functions delete register-student` / `register-instructor`): self-registration no longer exists and leaving them online would keep it open.
+4. **Authentication → Sign In / Providers**: turn **OFF "Allow new users to sign up"**. Accounts are only ever created by the admin function (which still works with sign-ups off).
+5. **Authentication → Email**: keep **"Confirm email" ON** (this is what makes the *email change* require a code). Turn **OFF "Secure email change"** (otherwise Supabase also demands a confirmation from the old address and the single-code flow won't work), and set the **Change Email Address** template to show the code: `<h2>Your verification code</h2><p>{{ .Token }}</p>`.
+6. **Authentication → URL Configuration**: add your site URL and `http://localhost:5173/reset-password` as redirect URLs.
+7. **First admin**: Authentication → Users → *Add user* (tick auto-confirm), then run
    `update public.profiles set role = 'admin' where email = 'you@example.com';`
 
 ## 3. How the key flows work
-- **Students**: admin imports the roster (Students → Import CSV; template included). Student registers with student number + school email + password → enters the emailed code → `link_student_record()` claims the roster row atomically. Program/year/section come only from the roster. The roster row must have an email, and it must equal the student's *verified* account email, so knowing a student number is not enough to claim it. After signing in, a student can switch to a personal email (Profile → Change email): a code is sent to the new address and the login email only changes once it is entered. Every failure returns the same message (no roster leakage). If the roster is imported after the student registered, the "couldn't verify" screen has a **Try again** button.
-- **Instructors**: admin creates the instructor record (with email). When that person signs up and verifies the same email, `link_instructor_account()` links them and sets role = instructor.
+- **Students**: admin imports the roster (Students → Import CSV; template included), then clicks **Create accounts**. Each student gets an account for the school email on their roster row with a **generated initial password**. The passwords are shown **once** in a dialog with a CSV download: hand them out from that file.
+- **Instructors**: admin adds the instructor records (code, name, **email**), then clicks **Create accounts** the same way. The instructor account is linked to the record and gets the instructor role.
+- **First sign-in**: the person signs in with the email + initial password and is immediately made to choose their own password (`profiles.must_change_password`, cleared by the `complete_password_change()` RPC). They can change it again any time from *My Profile → Password*.
+- **Email verification happens only when the email is changed.** Accounts are created already confirmed, so signing in with the given email needs no code. From *My Profile → Sign-in email* a student or instructor can switch to a personal email: a 6-digit code is sent to the *new* address and the login email only changes once it is entered. `profiles.email` is kept in sync by a trigger (0005); the roster / instructor-record email stays as originally given.
+- **Lost password / unreachable email**: the row's key icon (**Reset password**) issues a new initial password (shown once); the person must change it at next sign-in. This works even if their given email isn't a real inbox.
+- Initial passwords are generated by the Edge Function (10 characters, no look-alike characters) and are never stored: only Supabase's hash exists, so they cannot be looked up later, only reset.
+- The "must change password" gate is a UI gate (like the route guards); it is not enforced in RLS.
+- **Fallback linking** (`link_student_record()` / `link_instructor_account()`) still exists for accounts created some other way; those RPCs deliberately still require a *verified* email.
 - **Profiles are always created as `student`**; only an admin can change a role (RLS). A trigger stops an admin from demoting/deactivating themselves and from removing the last active admin.
 - **Conflicts**: pre-checked in the UI (`utils/scheduleValidation.ts`) and enforced by PostgreSQL exclusion constraints (instructor / room / section, per semester + day + time range; back-to-back is allowed). A trigger also rejects inactive references, subject/room type mismatches, subjects not offered for the section's program/year, classes outside 7:00 AM–8:30 PM, and new/edited classes in a semester that already ended (archiving stays allowed; "today" is Asia/Manila time, see 0006).
 - **Instructor/student schedules** are read through the `my_schedule()` RPC, so those roles never need direct access to instructors/rooms tables.
@@ -33,5 +41,5 @@ Build command `npm run build`, output `dist`, set the two `VITE_` env vars. `pub
 ## 5. Notes / deviations from the plan
 - Generic `ResourcePage` + `crudService` power the simple admin modules instead of one hand-written file each.
 - Postponed per the MVP list: PDF export, reports, notifications, auto-scheduling. Print works via the browser (`Print` button).
-- `supabase/functions/` is empty: no Edge Function was needed for the MVP.
+- `supabase/functions/admin-accounts` creates accounts / issues initial passwords (needs the service-role key, so it cannot run in the browser).
 - Add `schedule_assignments`, `student_section_history`, `academic_years` later when needed.

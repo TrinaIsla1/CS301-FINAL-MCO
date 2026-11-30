@@ -33,8 +33,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** user id whose profile is loaded, and whether linking was already attempted for them this page session */
   const loadedFor = useRef<string | null>(null);
   const linkTried = useRef<string | null>(null);
+  /** each load gets a number; a slower, older load must not overwrite a newer one (e.g. stale must_change_password) */
+  const loadSeq = useRef(0);
 
   const load = useCallback(async (s: Session | null, forceLink = false) => {
+    const seq = ++loadSeq.current;
     if (!s) {
       loadedFor.current = null; linkTried.current = null;
       setProfile(null); setNeedsLinking(false); setLoadError(false);
@@ -59,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           unlinked = true;
         }
       }
+      if (seq !== loadSeq.current) return;   // superseded by a newer load
       loadedFor.current = s.user.id;
       setProfile(p);
       setNeedsLinking(unlinked);
@@ -66,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       // A transient failure must not look like "account unavailable": keep whatever we already had.
       console.error("Failed to load profile", e);
-      setLoadError(true);
+      if (seq === loadSeq.current) setLoadError(true);
     }
   }, []);
 
