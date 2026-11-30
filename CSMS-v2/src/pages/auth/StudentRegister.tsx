@@ -26,12 +26,12 @@ export default function StudentRegister() {
     setError("");
     try {
       await registerStudent(v.studentNumber, v.email, v.password);
-      nav(`/verify?email=${encodeURIComponent(v.email)}`);
+      nav("/", { replace: true });   // already signed in; HomeRedirect sends the student to their dashboard
     } catch (e) { setError((e as Error).message); }
   };
 
   return (
-    <AuthCard title="Student registration" subtitle="Your program, year and section come from the official roster.">
+    <AuthCard title="Student registration" subtitle="Enter your student number and school email exactly as on the official roster. You can change your email later after signing in.">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {([
           ["studentNumber", "Student number", "text"],

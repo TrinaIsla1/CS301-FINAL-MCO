@@ -12,16 +12,22 @@ export async function logout() {
   if (error) throw error;
 }
 
-/** Student self-registration. Academic data is NOT submitted: it comes from the roster at link time.
- *  student_number is stored in user metadata only so we can link after email verification. */
+/** Student self-registration, no email verification. The `register-student` Edge Function checks the student number + email
+ *  against the roster, creates an already-confirmed account and links it; then we sign the student straight in.
+ *  Academic data is never submitted: it comes from the roster. Email verification only happens when the email is changed later. */
 export async function registerStudent(studentNumber: string, email: string, password: string) {
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { data: { student_number: studentNumber.trim() } },
+  const { error } = await supabase.functions.invoke("register-student", {
+    body: { student_number: studentNumber.trim(), email: email.trim(), password },
   });
-  if (error) throw error;
-  return data;
+  if (error) {
+    let message = "Registration failed. Please try again.";
+    const res = (error as { context?: Response }).context;
+    if (res && typeof res.json === "function") {
+      try { const b = await res.json(); if (b?.error) message = String(b.error); } catch { /* keep default */ }
+    }
+    throw new Error(message);
+  }
+  await login(email.trim(), password);
 }
 
 /** Confirm sign-up with the 6-digit code from the email (needs {{ .Token }} in the Confirm signup template). */
