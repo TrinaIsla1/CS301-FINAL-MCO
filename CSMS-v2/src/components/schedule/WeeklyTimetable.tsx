@@ -2,7 +2,7 @@ import type { TimetableItem } from "../../types/schedule";
 import { DAYS, formatTime, toMinutes } from "../../utils/timeUtils";
 
 const PX_PER_HOUR = 56;
-const COLORS = ["bg-teal-50 border-teal-500", "bg-sky-50 border-sky-500", "bg-indigo-50 border-indigo-500", "bg-amber-50 border-amber-500", "bg-rose-50 border-rose-500"];
+const COLORS = ["bg-teal-50 border-teal-500", "bg-green-50 border-green-500", "bg-green-50 border-green-500", "bg-amber-50 border-amber-500", "bg-rose-50 border-rose-500"];
 
 function colorFor(key: string) {
   let h = 0;

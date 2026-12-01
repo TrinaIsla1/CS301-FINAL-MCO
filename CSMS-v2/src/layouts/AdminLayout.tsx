@@ -1,4 +1,4 @@
-import { BookOpen, Building2, CalendarClock, CalendarRange, ClipboardList, GraduationCap, Layers, LayoutDashboard, ShieldCheck, UserCog, Users } from "lucide-react";
+import { BookOpen, Building2, CalendarClock, CalendarRange, ClipboardList, GraduationCap, Layers, LayoutDashboard, ShieldCheck, UserCircle, UserCog, Users } from "lucide-react";
 import DashboardLayout from "./DashboardLayout";
 import type { NavItem } from "../components/navigation/Sidebar";
 
@@ -14,6 +14,7 @@ const nav: NavItem[] = [
   { to: "/admin/schedules", label: "Schedules", icon: CalendarClock },
   { to: "/admin/accounts", label: "Accounts", icon: UserCog },
   { to: "/admin/audit-logs", label: "Audit Logs", icon: ShieldCheck },
+  { to: "/admin/profile", label: "My Account", icon: UserCircle },
 ];
 
 export default function AdminLayout() {

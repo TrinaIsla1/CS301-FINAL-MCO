@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,7 +11,7 @@ import { login } from "../../services/authService";
 import { useAuth } from "../../hooks/useAuth";
 import { homeFor } from "../../routes/RoleRoute";
 
-const schema = z.object({ email: z.string().email("Enter a valid email"), password: z.string().min(1, "Password is required") });
+const schema = z.object({ email: z.string().min(1, "Email is required"), password: z.string().min(1, "Password is required") });
 type Values = z.infer<typeof schema>;
 
 export default function Login() {
@@ -24,8 +24,9 @@ export default function Login() {
   const onSubmit = async (v: Values) => {
     setError("");
     try { await login(v.email, v.password); }
-    catch {
-      setError("Invalid email or password.");
+    catch (e) {
+      const m = (e as Error).message ?? "";
+      setError(/invalid login credentials/i.test(m) ? "Wrong email or password." : m || "Could not sign in. Please try again.");
     }
   };
 
@@ -34,7 +35,7 @@ export default function Login() {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
           <label className={labelCls}>Email</label>
-          <input type="email" autoComplete="email" className={inputCls} {...register("email")} />
+          <input type="email" autoComplete="username" className={inputCls} {...register("email")} />
           {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
         </div>
         <div>
@@ -45,11 +46,10 @@ export default function Login() {
         {error && <Alert>{error}</Alert>}
         <Button type="submit" disabled={isSubmitting} className="w-full justify-center">{isSubmitting ? "Signing in…" : "Sign in"}</Button>
       </form>
-      <p className="mt-4 text-xs text-slate-500">First time? Sign in with the email and temporary password given to you. You'll be asked to choose your own password right after.</p>
-      <div className="mt-3 text-sm">
-        <Link to="/reset-password" className="text-teal-700 hover:underline">Forgot password?</Link>
-        <span className="ml-2 text-xs text-slate-500">(Can't receive the email? Ask an administrator to reset it.)</span>
-      </div>
+      <p className="mt-4 text-xs text-slate-500">
+        Students and instructors sign in with <b>surname-firstname@nwssu.com</b> (lower case, no spaces) and the password given by the school.
+        You can change your password and email after signing in. Forgot your password? Ask an administrator to reset it.
+      </p>
     </AuthCard>
   );
 }

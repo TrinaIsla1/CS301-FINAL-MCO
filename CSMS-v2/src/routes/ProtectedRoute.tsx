@@ -1,7 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import Spinner from "../components/ui/Spinner";
-import ForcePasswordChange from "../pages/auth/ForcePasswordChange";
 
 /** UI guard only. Real enforcement is Row Level Security in the database. */
 export default function ProtectedRoute() {
@@ -32,7 +31,5 @@ export default function ProtectedRoute() {
       </div>
     );
   }
-  // Admin-issued temporary password: the person must choose their own before using the app.
-  if (profile.must_change_password) return <ForcePasswordChange />;
   return <Outlet />;
 }

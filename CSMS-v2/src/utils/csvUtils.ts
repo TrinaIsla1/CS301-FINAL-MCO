@@ -30,4 +30,4 @@ export function parseCsv(text: string): Record<string, string>[] {
 }
 
 export const STUDENT_CSV_TEMPLATE =
-  "student_number,full_name,email,program_code,year_number,section_name\n2026-00001,Juan Dela Cruz,juan@school.edu,BSCS,1,A\n";
+  "student_number,surname,first_name,program_code,year_number,section_name\n2026-00001,Dela Cruz,Juan,BSCS,1,A\n";

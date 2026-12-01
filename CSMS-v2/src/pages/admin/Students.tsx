@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
 import ResourcePage from "../../components/tables/ResourcePage";
-import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
 import { importStudentsCsv, type ImportResult } from "../../services/studentService";
@@ -42,25 +41,23 @@ export default function Students() {
       {accounts.dialogs}
       <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
       <ResourcePage
-        title="Students" subtitle="Official roster. Import it, then use Create accounts: each student gets their school email + a generated initial password (shown once) and must change it at first sign-in." table="student_records" orderBy="student_number" singular="student" rowActions={accounts.rowAction}
+        title="Students" subtitle="Add a student (or import a CSV) and their login is created automatically: surname-firstname@nwssu.com with the default student password." table="student_records" orderBy="student_number" singular="student" rowActions={accounts.rowAction}
         select="*, programs(program_code), year_levels(year_number), sections(section_name)"
         toolbar={<>
-          {accounts.toolbar}
           <Button variant="secondary" onClick={downloadTemplate}><Download className="h-4 w-4" /> Template</Button>
           <Button variant="secondary" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> Import CSV</Button>
         </>}
         columns={[
-          { key: "student_number", label: "Student no." }, { key: "full_name", label: "Name" },
+          { key: "student_number", label: "Student no." }, { key: "full_name", label: "Name" }, { key: "email", label: "Login email" },
           { key: "program", label: "Program", render: (r) => r.programs?.program_code },
           { key: "year", label: "Year", render: (r) => r.year_levels?.year_number },
           { key: "section", label: "Section", render: (r) => r.sections?.section_name },
-          { key: "linked", label: "Account", render: (r) => <Badge tone={r.auth_user_id ? "green" : "gray"}>{r.auth_user_id ? "Created" : "No account"}</Badge> },
           { key: "is_active", label: "Status" },
         ]}
         fields={[
           { name: "student_number", label: "Student number", required: true },
-          { name: "full_name", label: "Full name", required: true },
-          { name: "email", label: "School email (the student signs in with this)", type: "email", required: true },
+          { name: "surname", label: "Surname", required: true },
+          { name: "first_name", label: "First name", required: true },
           { name: "program_id", label: "Program", required: true, lookup: { table: "programs", label: (r) => r.program_code } },
           { name: "year_level_id", label: "Year level", required: true, lookup: { table: "year_levels", label: (r) => r.year_name } },
           { name: "section_id", label: "Section", required: true,
