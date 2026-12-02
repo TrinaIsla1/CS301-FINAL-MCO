@@ -1,4 +1,6 @@
+// Parses student CSV files and provides the standard import template.
 /** Minimal RFC-4180 CSV parser (quotes, escaped quotes, CRLF). Returns objects keyed by lower-cased header. */
+// Receives CSV text and returns data rows keyed by normalized column names.
 export function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = [];
   let row: string[] = [];
@@ -6,6 +8,7 @@ export function parseCsv(text: string): Record<string, string>[] {
   let inQuotes = false;
   const src = text.replace(/^\uFEFF/, "");
 
+  // Read each character, treating quoted commas and line breaks as cell content.
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
     if (inQuotes) {

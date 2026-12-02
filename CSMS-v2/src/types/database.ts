@@ -1,3 +1,4 @@
+// Defines the app's database record shapes and account roles.
 export type Role = "admin" | "instructor" | "student";
 export type RoomType = "lecture" | "laboratory" | "other";
 

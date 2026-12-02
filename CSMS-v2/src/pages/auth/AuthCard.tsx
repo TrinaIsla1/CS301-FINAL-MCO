@@ -1,6 +1,8 @@
+// Provides the shared panel layout for authentication pages.
 import type { ReactNode } from "react";
 import { CalendarDays } from "lucide-react";
 
+// Receives a title, optional subtitle, and page content; returns the auth panel.
 export default function AuthCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-navy-900 to-navy-700 p-4">

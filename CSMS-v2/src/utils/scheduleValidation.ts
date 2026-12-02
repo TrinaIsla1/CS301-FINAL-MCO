@@ -1,3 +1,4 @@
+// Checks schedule time ranges, room rules, and resource conflicts.
 import type { Conflict } from "../types/schedule";
 import { SCHOOL_END, SCHOOL_START, formatTime, toMinutes } from "./timeUtils";
 
@@ -14,10 +15,12 @@ export interface ScheduleLike {
 }
 
 /** Overlap = (newStart < existingEnd) AND (newEnd > existingStart). Back-to-back classes do not overlap. */
+// Receives two time ranges and returns whether they overlap.
 export function timesOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
   return toMinutes(aStart) < toMinutes(bEnd) && toMinutes(aEnd) > toMinutes(bStart);
 }
 
+// Receives partial schedule details and returns a validation message or null.
 export function validateBasic(s: Partial<ScheduleLike> & { subject_id?: string }): string | null {
   if (!s.semester_id || !s.subject_id || !s.instructor_id || !s.room_id || !s.section_id)
     return "Select subject, instructor, section, room and semester.";
@@ -36,6 +39,7 @@ export interface RuleContext {
 }
 
 /** Cross-entity rules (mirrors validate_schedule() in the database, which is the real guard). */
+// Receives subject, section, and room details; returns any rule error or null.
 export function validateRules({ subject, section, room }: RuleContext): string | null {
   if (subject && room && subject.required_room_type && subject.required_room_type !== room.room_type)
     return `${subject.subject_code} requires a ${subject.required_room_type} room, but ${room.room_code} is a ${room.room_type} room.`;
@@ -49,6 +53,7 @@ export function validateRules({ subject, section, room }: RuleContext): string |
 }
 
 /** Client-side pre-check for friendly messages. The database exclusion constraints are the real guard. */
+// Receives a proposed schedule and existing schedules; returns all resource conflicts.
 export function findConflicts(candidate: ScheduleLike, existing: ScheduleLike[]): Conflict[] {
   const out: Conflict[] = [];
   for (const e of existing) {
@@ -67,6 +72,7 @@ export function findConflicts(candidate: ScheduleLike, existing: ScheduleLike[])
 }
 
 /** Maps Postgres errors from the schedules table to readable text. */
+// Receives a database error and returns a readable schedule error message.
 export function describeScheduleError(err: { code?: string; message?: string; details?: string }): string {
   if (err.code === "23P01") {
     const m = `${err.message ?? ""} ${err.details ?? ""}`;

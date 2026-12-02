@@ -1,3 +1,4 @@
+// Provides a button with the app's standard visual variants.
 import type { ButtonHTMLAttributes } from "react";
 
 type Variant = "primary" | "secondary" | "danger";
@@ -7,6 +8,7 @@ const styles: Record<Variant, string> = {
   danger: "bg-red-600 text-white hover:bg-red-500",
 };
 
+// Receives normal button props and a style variant; returns a styled button.
 export default function Button({ variant = "primary", className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   return (
     <button

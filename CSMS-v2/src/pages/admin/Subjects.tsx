@@ -1,7 +1,10 @@
+// Shows and edits subjects and their academic requirements.
 import ResourcePage from "../../components/tables/ResourcePage";
 
+// Room types available when setting a subject's room requirement.
 const ROOM_TYPES = [{ value: "lecture", label: "Lecture" }, { value: "laboratory", label: "Laboratory" }, { value: "other", label: "Other" }];
 
+// Takes no props and returns the subject management table.
 export default function Subjects() {
   return (
     <ResourcePage title="Subjects" table="subjects" orderBy="subject_code" singular="subject"

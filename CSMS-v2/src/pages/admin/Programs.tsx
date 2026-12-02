@@ -1,6 +1,8 @@
+// Provides management tables for academic programs and year levels.
 import ResourcePage from "../../components/tables/ResourcePage";
 import PageHeader from "../../components/ui/PageHeader";
 
+// Takes no props and returns the program and year-level tables.
 export default function Programs() {
   return (
     <div className="space-y-10">

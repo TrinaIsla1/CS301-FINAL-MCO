@@ -1,3 +1,5 @@
+// Displays a titled list of profile details.
+// Receives a title and label/value rows; returns a formatted profile card.
 export default function ProfileCard({ title, rows }: { title: string; rows: [string, string | null | undefined][] }) {
   return (
     <div className="max-w-xl rounded-xl border border-slate-200 bg-white p-5">

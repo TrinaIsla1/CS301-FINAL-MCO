@@ -1,4 +1,5 @@
-import { BookOpen, Building2, CalendarClock, CalendarRange, ClipboardList, GraduationCap, Layers, LayoutDashboard, ShieldCheck, UserCircle, UserCog, Users } from "lucide-react";
+// Defines the administrator navigation and shared dashboard layout.
+import { BookOpen, Building2, CalendarClock, CalendarRange, ClipboardList, GraduationCap, Layers, LayoutDashboard, UserCircle, UserCog, Users } from "lucide-react";
 import DashboardLayout from "./DashboardLayout";
 import type { NavItem } from "../components/navigation/Sidebar";
 
@@ -13,10 +14,10 @@ const nav: NavItem[] = [
   { to: "/admin/semesters", label: "Semesters", icon: CalendarRange },
   { to: "/admin/schedules", label: "Schedules", icon: CalendarClock },
   { to: "/admin/accounts", label: "Accounts", icon: UserCog },
-  { to: "/admin/audit-logs", label: "Audit Logs", icon: ShieldCheck },
   { to: "/admin/profile", label: "My Account", icon: UserCircle },
 ];
 
+// Takes no props and returns the administrator dashboard layout.
 export default function AdminLayout() {
-  return <DashboardLayout roleLabel="Administrator" nav={nav} />;
+  return <DashboardLayout roleLabel="Administrator" nav={nav} showSidebarToggle />;
 }

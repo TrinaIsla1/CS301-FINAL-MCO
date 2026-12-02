@@ -1,3 +1,4 @@
+// Shows student and academic details with account security forms.
 import { useStudentRecord } from "../../hooks/useProfile";
 import { useAuth } from "../../hooks/useAuth";
 import PageHeader from "../../components/ui/PageHeader";
@@ -6,6 +7,7 @@ import Spinner from "../../components/ui/Spinner";
 import ChangeEmailCard from "../../components/shared/ChangeEmailCard";
 import ChangePasswordCard from "../../components/shared/ChangePasswordCard";
 
+// Takes no props and returns the student profile page.
 export default function MyProfile() {
   const { session } = useAuth();
   const { data: r, isLoading } = useStudentRecord();

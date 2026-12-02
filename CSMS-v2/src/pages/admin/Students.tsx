@@ -1,3 +1,4 @@
+// Shows student records and supports importing roster data from CSV files.
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
@@ -8,6 +9,7 @@ import { importStudentsCsv, type ImportResult } from "../../services/studentServ
 import { STUDENT_CSV_TEMPLATE } from "../../utils/csvUtils";
 import { useAccountActions } from "../../hooks/useAccountActions";
 
+// Takes no props and returns the student table and CSV import controls.
 export default function Students() {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -15,6 +17,7 @@ export default function Students() {
   const [failure, setFailure] = useState("");
   const accounts = useAccountActions("student");
 
+  // Receives an optional CSV file, imports its rows, and displays the result.
   const onFile = async (file?: File) => {
     if (!file) return;
     setResult(null); setFailure("");
@@ -26,6 +29,7 @@ export default function Students() {
     if (fileRef.current) fileRef.current.value = "";
   };
 
+  // Takes no arguments and downloads a CSV template for student records.
   const downloadTemplate = () => {
     const url = URL.createObjectURL(new Blob([STUDENT_CSV_TEMPLATE], { type: "text/csv" }));
     const a = document.createElement("a"); a.href = url; a.download = "student_roster_template.csv"; a.click();

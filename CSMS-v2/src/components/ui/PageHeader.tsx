@@ -1,5 +1,7 @@
+// Displays a page title, optional description, and optional actions.
 import type { ReactNode } from "react";
 
+// Receives the heading, optional subtitle and actions; returns the page header.
 export default function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <div className="no-print mb-5 flex flex-wrap items-start justify-between gap-3">

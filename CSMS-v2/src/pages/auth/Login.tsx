@@ -1,3 +1,4 @@
+// Validates sign-in details and opens the correct page after authentication.
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
@@ -14,6 +15,7 @@ import { homeFor } from "../../routes/RoleRoute";
 const schema = z.object({ email: z.string().min(1, "Email is required"), password: z.string().min(1, "Password is required") });
 type Values = z.infer<typeof schema>;
 
+// Takes no props and returns the sign-in form or redirects an active session.
 export default function Login() {
   const { session, profile, loading } = useAuth();
   const [error, setError] = useState("");
@@ -21,6 +23,7 @@ export default function Login() {
 
   if (!loading && session && profile) return <Navigate to={homeFor(profile.role)} replace />;
 
+  // Receives validated sign-in fields and shows a readable error if login fails.
   const onSubmit = async (v: Values) => {
     setError("");
     try { await login(v.email, v.password); }

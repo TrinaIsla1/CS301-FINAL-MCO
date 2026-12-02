@@ -1,3 +1,4 @@
+// Shows the student's academic summary and today's classes.
 import { useStudentRecord } from "../../hooks/useProfile";
 import { useMySchedule } from "../../hooks/useSchedule";
 import { useAuth } from "../../hooks/useAuth";
@@ -5,6 +6,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import Spinner from "../../components/ui/Spinner";
 import TodayClasses from "../../components/shared/TodayClasses";
 
+// Takes no props and returns the student dashboard.
 export default function Dashboard() {
   const { profile } = useAuth();
   const rec = useStudentRecord();

@@ -1,3 +1,4 @@
+// Lets administrators view, validate, add, edit, and archive class schedules.
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, CalendarDays, List, Pencil, Plus } from "lucide-react";
@@ -16,8 +17,10 @@ import Spinner from "../../components/ui/Spinner";
 import { inputCls, labelCls } from "../../components/forms/inputStyles";
 
 const EMPTY = { subject_id: "", instructor_id: "", section_id: "", room_id: "", day_of_week: 1, start_time: "08:00", end_time: "09:30" };
+// Receives a section record and returns its program, year, and section label.
 const sectionLabel = (s: any) => `${s.programs?.program_code} ${s.year_levels?.year_number}-${s.section_name}`;
 
+// Receives a table and select query; returns a query for its lookup records.
 function useLookup(table: string, select: string) {
   return useQuery({
     queryKey: ["lookup", table, select],
@@ -29,6 +32,7 @@ function useLookup(table: string, select: string) {
   });
 }
 
+// Takes no props and returns schedule filters, a timetable/list, and the edit form.
 export default function Schedules() {
   const qc = useQueryClient();
   const semesters = useSemesters();
@@ -61,6 +65,7 @@ export default function Schedules() {
   const save = useMutation({
     mutationFn: async () => {
       const input: ScheduleInput = { ...form, day_of_week: Number(form.day_of_week), semester_id: semesterId };
+      // Check required fields, subject rules, and overlaps before writing to the database.
       const basic = validateBasic(input);
       if (basic) throw new Error(basic);
 
@@ -87,6 +92,7 @@ export default function Schedules() {
     onError: (e: Error) => alert(e.message),
   });
 
+  // Receives a schedule or the new-record marker and loads its values into the form.
   const openForm = (row: any | "new") => {
     setError("");
     setForm(row === "new" ? { ...EMPTY }
@@ -95,9 +101,12 @@ export default function Schedules() {
     setEditing(row);
   };
 
+  // Keeps active choices and the current value available while editing an archived record.
   const active = (list?: any[], keep?: string) => (list ?? []).filter((x) => x.is_active !== false || x.id === keep);
+  // Receives a form field name and returns a change handler that updates that field.
   const set = (k: keyof typeof EMPTY) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value } as typeof EMPTY);
 
+  // Converts active schedule records into the fields used by timetable cards.
   const timetableItems = rows.filter((r) => r.is_active).map((r) => ({
     id: r.id, day_of_week: r.day_of_week, start_time: r.start_time, end_time: r.end_time,
     title: r.subjects?.subject_code, subtitle: `${r.instructors?.full_name} · ${r.rooms?.room_code}`, detail: sectionLabel(r.sections),

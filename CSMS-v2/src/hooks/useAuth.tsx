@@ -1,3 +1,4 @@
+// Shares the current session, profile, and sign-in actions across the app.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
@@ -16,6 +17,7 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
+// Receives child components and provides authentication state to them.
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -25,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadedFor = useRef<string | null>(null);
   const loadSeq = useRef(0);   // a slower, older load must not overwrite a newer one
 
+  // Receives a session and loads its profile without allowing old requests to replace newer results.
   const load = useCallback(async (s: Session | null) => {
     const seq = ++loadSeq.current;
     if (!s) { loadedFor.current = null; setProfile(null); setLoadError(false); return; }
@@ -41,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // Load the saved session and listen for later authentication changes.
     supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
       await load(data.session);
@@ -65,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// Takes no arguments and returns shared authentication state or throws outside its provider.
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");

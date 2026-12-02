@@ -1,3 +1,4 @@
+// Shows instructor details and account security forms.
 import { useInstructorRecord } from "../../hooks/useProfile";
 import { useAuth } from "../../hooks/useAuth";
 import PageHeader from "../../components/ui/PageHeader";
@@ -6,6 +7,7 @@ import Spinner from "../../components/ui/Spinner";
 import ChangeEmailCard from "../../components/shared/ChangeEmailCard";
 import ChangePasswordCard from "../../components/shared/ChangePasswordCard";
 
+// Takes no props and returns the instructor profile page.
 export default function MyProfile() {
   const { session } = useAuth();
   const { data: r, isLoading } = useInstructorRecord();

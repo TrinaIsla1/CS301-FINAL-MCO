@@ -1,5 +1,7 @@
+// Shows and edits sections linked to academic programs and year levels.
 import ResourcePage from "../../components/tables/ResourcePage";
 
+// Takes no props and returns the section management table.
 export default function Sections() {
   return (
     <ResourcePage title="Sections" subtitle="Sections link students to class schedules." table="sections" singular="section"

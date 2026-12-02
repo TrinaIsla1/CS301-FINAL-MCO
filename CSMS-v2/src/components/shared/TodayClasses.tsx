@@ -1,9 +1,12 @@
+// Shows today's classes and the next class for a student or instructor.
 import { isoWeekday, formatTime, toMinutes } from "../../utils/timeUtils";
 import type { ScheduleRow } from "../../types/database";
 
+// Receives schedule rows and the user's role; returns today's class list and next-class summary.
 export default function TodayClasses({ rows, role }: { rows: ScheduleRow[]; role: "instructor" | "student" }) {
   const today = isoWeekday();
   const now = new Date().getHours() * 60 + new Date().getMinutes();
+  // Keep today's rows and find the first class that has not started yet.
   const list = rows.filter((r) => r.day_of_week === today);
   const next = list.find((r) => toMinutes(r.start_time) > now);
 

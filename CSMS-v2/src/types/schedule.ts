@@ -1,3 +1,4 @@
+// Defines the data shapes used by timetable cards and conflict messages.
 export interface TimetableItem {
   id: string;
   day_of_week: number;

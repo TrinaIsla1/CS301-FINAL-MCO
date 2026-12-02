@@ -1,3 +1,4 @@
+// Starts the React app and provides routing, authentication, and query state.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";

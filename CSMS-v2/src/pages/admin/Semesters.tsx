@@ -1,5 +1,7 @@
+// Shows and edits academic semesters.
 import ResourcePage from "../../components/tables/ResourcePage";
 
+// Takes no props and returns the semester management table.
 export default function Semesters() {
   return (
     <ResourcePage title="Semesters" subtitle="Only one semester can be active at a time." table="semesters" orderBy="start_date" singular="semester"

@@ -1,3 +1,4 @@
+// Summarizes active records, recent schedules, and weekly resource use.
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Building2, CalendarClock, GraduationCap, Users } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -5,6 +6,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import Spinner from "../../components/ui/Spinner";
 import { dayName, formatTime, toMinutes } from "../../utils/timeUtils";
 
+// Receives a table and optional query filter; returns its matching row count.
 async function count(table: string, filter?: (q: any) => any) {
   let q: any = supabase.from(table).select("id", { count: "exact", head: true });
   if (filter) q = filter(q);
@@ -13,6 +15,7 @@ async function count(table: string, filter?: (q: any) => any) {
   return count ?? 0;
 }
 
+// Takes no props and returns the administrator's statistics dashboard.
 export default function Dashboard() {
   const stats = useQuery({
     queryKey: ["admin-stats"],
@@ -34,6 +37,7 @@ export default function Dashboard() {
         ? ((await supabase.from("schedules").select("start_time, end_time, instructors(full_name), rooms(room_code)")
             .eq("semester_id", semester.id).eq("is_active", true)).data ?? []) as any[]
         : [];
+      // Groups scheduled hours by instructor or room and returns the busiest eight.
       const tally = (key: (r: any) => string | undefined) => {
         const m = new Map<string, number>();
         all.forEach((r) => { const k = key(r); if (k) m.set(k, (m.get(k) ?? 0) + (toMinutes(r.end_time) - toMinutes(r.start_time)) / 60); });

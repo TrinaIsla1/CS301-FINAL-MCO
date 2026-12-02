@@ -1,6 +1,8 @@
+// Displays schedule records in a table with optional instructor and section columns.
 import type { ScheduleRow } from "../../types/database";
 import { dayName, formatTime } from "../../utils/timeUtils";
 
+// Receives schedule rows and column options; returns a table or an empty-state message.
 export default function ScheduleList({ rows, showInstructor = true, showSection = false }: { rows: ScheduleRow[]; showInstructor?: boolean; showSection?: boolean }) {
   if (rows.length === 0) return <p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500">No classes scheduled for this semester.</p>;
   return (

@@ -1,8 +1,10 @@
+// Blocks access for signed-out, inactive, or unavailable accounts.
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import Spinner from "../components/ui/Spinner";
 
 /** UI guard only. Real enforcement is Row Level Security in the database. */
+// Takes no props and returns protected content or the correct account message/redirect.
 export default function ProtectedRoute() {
   const { session, profile, loading, loadError, refresh, signOut } = useAuth();
   if (loading) return <Spinner full />;

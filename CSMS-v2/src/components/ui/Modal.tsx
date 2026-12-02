@@ -1,6 +1,8 @@
+// Displays a dialog with a title, close action, and supplied content.
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 
+// Receives a title, close callback, and dialog content; returns the modal view.
 export default function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>

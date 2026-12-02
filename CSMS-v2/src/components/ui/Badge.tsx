@@ -1,3 +1,5 @@
+// Displays short status text using the color for its status type.
+// Receives a tone and text; returns a styled status badge.
 export default function Badge({ tone, children }: { tone: "green" | "gray" | "amber" | "blue"; children: string }) {
   const cls = {
     green: "bg-emerald-50 text-emerald-700",

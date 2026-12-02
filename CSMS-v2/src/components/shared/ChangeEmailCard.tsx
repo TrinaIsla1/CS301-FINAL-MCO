@@ -1,3 +1,4 @@
+// Provides a form for changing the signed-in user's email address.
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../../hooks/useAuth";
 import { changeEmail } from "../../services/authService";
@@ -8,6 +9,7 @@ import { inputCls, labelCls } from "../forms/inputStyles";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Change the email you sign in with. Takes effect immediately. */
+// Takes no props and returns the email form with its status message.
 export default function ChangeEmailCard() {
   const { session } = useAuth();
   const current = session?.user.email ?? "";
@@ -15,6 +17,7 @@ export default function ChangeEmailCard() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "error" | "success"; text: string } | null>(null);
 
+  // Receives the form event, validates the new address, and reports the update result.
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setMsg(null);
     const target = email.trim().toLowerCase();

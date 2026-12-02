@@ -1,11 +1,14 @@
+// Checks roster records and imports student data from CSV text.
 import { supabase } from "../lib/supabase";
 import { parseCsv } from "../utils/csvUtils";
 
 export interface ImportResult { inserted: number; errors: string[] }
 
 /** Student numbers from `numbers` that already exist in the roster (queried in chunks to keep URLs short). */
+// Receives student numbers and returns the ones already in the roster.
 async function existingStudentNumbers(numbers: string[]): Promise<Set<string>> {
   const found = new Set<string>();
+  // Query in smaller groups to keep each database request manageable.
   for (let i = 0; i < numbers.length; i += 150) {
     const { data, error } = await supabase.from("student_records").select("student_number").in("student_number", numbers.slice(i, i + 150));
     if (error) throw error;
@@ -15,6 +18,7 @@ async function existingStudentNumbers(numbers: string[]): Promise<Set<string>> {
 }
 
 /** Imports roster rows. CSV columns: student_number, surname, first_name, program_code, year_number, section_name. Logins are created automatically. */
+// Receives CSV text and returns the number of inserted records or row-level errors.
 export async function importStudentsCsv(text: string): Promise<ImportResult> {
   const rows = parseCsv(text);
   if (rows.length === 0) return { inserted: 0, errors: ["The file has no data rows."] };
@@ -31,6 +35,7 @@ export async function importStudentsCsv(text: string): Promise<ImportResult> {
   const seenNumbers = new Map<string, number>();   // student_number -> first line
   const records: Record<string, unknown>[] = [];
 
+  // Check each row against existing programs, year levels, sections, and duplicates.
   rows.forEach((r, i) => {
     const line = i + 2;
     const program = programs.data!.find((p) => p.program_code.toLowerCase() === (r.program_code ?? "").toLowerCase());

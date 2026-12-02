@@ -1,3 +1,4 @@
+// Defines the application routes and sends users to the correct home page.
 import { Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import RoleRoute, { homeFor } from "./routes/RoleRoute";
@@ -20,7 +21,6 @@ import Rooms from "./pages/admin/Rooms";
 import Semesters from "./pages/admin/Semesters";
 import Schedules from "./pages/admin/Schedules";
 import Accounts from "./pages/admin/Accounts";
-import AuditLogs from "./pages/admin/AuditLogs";
 import AdminAccount from "./pages/admin/MyAccount";
 
 import InstructorDashboard from "./pages/instructor/Dashboard";
@@ -32,6 +32,7 @@ import StudentDashboard from "./pages/student/Dashboard";
 import StudentSchedule from "./pages/student/MySchedule";
 import StudentProfile from "./pages/student/MyProfile";
 
+// Reads the signed-in user and returns the matching home page or login route.
 function HomeRedirect() {
   const { session, profile, loading } = useAuth();
   if (loading) return <Spinner full />;
@@ -39,6 +40,7 @@ function HomeRedirect() {
   return <Navigate to={homeFor(profile.role)} replace />;
 }
 
+// Takes no props and returns the route tree for the application.
 export default function App() {
   return (
     <Routes>
@@ -57,7 +59,6 @@ export default function App() {
             <Route path="semesters" element={<Semesters />} />
             <Route path="schedules" element={<Schedules />} />
             <Route path="accounts" element={<Accounts />} />
-            <Route path="audit-logs" element={<AuditLogs />} />
             <Route path="profile" element={<AdminAccount />} />
           </Route>
         </Route>

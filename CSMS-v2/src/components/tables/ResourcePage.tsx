@@ -1,3 +1,4 @@
+// Provides a reusable searchable, paginated table and edit form for database records.
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, Pencil, Plus, Search } from "lucide-react";
@@ -50,6 +51,7 @@ interface Props {
 
 const PAGE_SIZE = 10;
 
+// Receives table, column, field, and action settings; returns the matching record-management page.
 export default function ResourcePage({
   title, subtitle, table, select = "*", orderBy, columns, fields,
   allowCreate = true, allowArchive = true, toolbar, rowActions, singular = "record", embedded = false,
@@ -85,6 +87,7 @@ export default function ResourcePage({
     })),
   });
 
+  // Receives a form field and returns its fixed or database-backed choices.
   const optionsFor = (f: Field): Opt[] => {
     if (f.options) return f.options;
     const i = lookupFields.indexOf(f);
@@ -93,6 +96,7 @@ export default function ResourcePage({
       .sort((a, b) => a.label.localeCompare(b.label));
   };
 
+  // Converts form values and creates or updates the selected database record.
   const save = useMutation({
     mutationFn: async () => {
       const payload: Record<string, unknown> = {};
@@ -134,9 +138,11 @@ export default function ResourcePage({
   }, [list.data, search, showArchived]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  // Keep the selected page valid when filtering or archiving reduces the result count.
   const current = Math.min(page, pages - 1);   // archiving / filtering can shrink the list under the current page
   const visible = filtered.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
 
+  // Receives a record or the new-record marker and prepares the edit form.
   const openForm = (row: any | "new") => {
     setError("");
     setForm(row === "new"
@@ -145,6 +151,7 @@ export default function ResourcePage({
     setEditing(row);
   };
 
+  // Receives a row and column definition; returns the value to display in that cell.
   const cell = (row: any, c: Column) => {
     if (c.render) return c.render(row);
     const v = row[c.key];
@@ -251,6 +258,7 @@ export default function ResourcePage({
 }
 
 /** Text a user can actually see/search: strings and numbers (one level of joins deep), not ids or booleans. */
+// Receives a database row and returns its searchable text in lower case.
 function searchText(row: Record<string, any>): string {
   const parts: string[] = [];
   const walk = (o: Record<string, any>, depth: number) => {
@@ -264,6 +272,7 @@ function searchText(row: Record<string, any>): string {
   return parts.join(" ").toLowerCase();
 }
 
+// Receives a database error and returns a user-friendly message.
 function friendly(e: { code?: string; message: string }) {
   if (e.code === "23505") return e.message.includes("one_active_semester") ? "Another semester is already active. Deactivate it first." : "That value already exists (duplicate).";
   if (e.code === "23503") return "This record is referenced by other records.";

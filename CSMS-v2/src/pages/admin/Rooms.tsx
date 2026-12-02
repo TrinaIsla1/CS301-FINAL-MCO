@@ -1,5 +1,7 @@
+// Shows and edits classroom records.
 import ResourcePage from "../../components/tables/ResourcePage";
 
+// Takes no props and returns the room management table.
 export default function Rooms() {
   return (
     <ResourcePage title="Rooms" table="rooms" orderBy="room_code" singular="room"

@@ -1,3 +1,4 @@
+// Provides a form for changing the signed-in user's password.
 import { useState, type FormEvent } from "react";
 import { updatePassword } from "../../services/authService";
 import Alert from "../ui/Alert";
@@ -5,12 +6,14 @@ import Button from "../ui/Button";
 import { inputCls, labelCls } from "../forms/inputStyles";
 
 /** Change your own password any time from the profile page. */
+// Takes no props and returns the password form with its status message.
 export default function ChangePasswordCard() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "error" | "success"; text: string } | null>(null);
 
+  // Receives the form event, checks both passwords, and reports the update result.
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setMsg(null);
     if (password.length < 8) return setMsg({ kind: "error", text: "Password must be at least 8 characters." });

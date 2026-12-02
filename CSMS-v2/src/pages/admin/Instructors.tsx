@@ -1,6 +1,8 @@
+// Shows instructor records and account actions for administrators.
 import ResourcePage from "../../components/tables/ResourcePage";
 import { useAccountActions } from "../../hooks/useAccountActions";
 
+// Takes no props and returns the instructor management table.
 export default function Instructors() {
   const accounts = useAccountActions("instructor");
   return (
