@@ -1,56 +1,70 @@
-// Builds weekly timetable grids and positions each class in its time slots.
+// Draws a weekly timetable on a 30-minute grid: every row is one half-hour slot, every class card
+// starts on the line of its start time and ends on the line of its end time.
 import type { TimetableItem } from '../../types/schedule'
 import {
   DAYS,
-  formatTime,
-  SCHOOL_END,
   SCHOOL_START,
+  formatTime,
   toMinutes,
 } from '../../utils/timeUtils'
 
-const PX_PER_HOUR = 56
+export type TimetableVariant = 'admin' | 'my-schedule' | 'my-schedule-print'
+
+/** Minutes covered by one grid row. Classes are scheduled in steps of this size. */
+const SLOT = 30
+/** The grid always shows at least this range; it grows when a class falls outside it. */
+const MIN_START = toMinutes(SCHOOL_START)
+const MIN_END = 18 * 60
+/** Height of one 30-minute row in pixels (the printed version is tighter so a week fits on one page). */
+const ROW_PX: Record<TimetableVariant, number> = {
+  admin: 30,
+  'my-schedule': 30,
+  'my-schedule-print': 22,
+}
+/** Height of one line of text inside a class card. */
+const LINE_PX = 13
+
 const COLORS = [
   'bg-teal-50 border-teal-500',
   'bg-green-50 border-green-500',
-  'bg-green-50 border-green-500',
   'bg-amber-50 border-amber-500',
   'bg-rose-50 border-rose-500',
+  'bg-sky-50 border-sky-500',
 ]
 
-// Receives a class label and returns its stable color class.
+// Receives a key (the subject code) and returns the same card colour every time.
 function colorFor(key: string) {
   let h = 0
-  // Hash the label so the same class keeps the same color.
   for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0
   return COLORS[h % COLORS.length]
 }
 
+// Receives minutes since midnight and returns a time label such as "1:30 PM".
+const labelFor = (minutes: number) =>
+  formatTime(
+    `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`,
+  )
+
 /** Places overlapping classes side by side instead of on top of each other.
  *  Items are grouped into clusters of transitively-overlapping classes; inside a cluster each item gets the first free column. */
-// Receives one day's classes and returns their side-by-side columns and overlap groups.
-function layoutDay(items: TimetableItem[]) {
+function layoutDay(
+  items: TimetableItem[],
+): Map<string, { col: number; cols: number }> {
   const sorted = [...items].sort(
     (a, b) =>
       toMinutes(a.start_time) - toMinutes(b.start_time) ||
       toMinutes(a.end_time) - toMinutes(b.end_time),
   )
-  const placements = new Map<string, { col: number; cols: number }>()
-  const clusters: {
-    cols: number
-    items: { item: TimetableItem; col: number }[]
-  }[] = []
+  const out = new Map<string, { col: number; cols: number }>()
   let cluster: { item: TimetableItem; col: number }[] = []
   let clusterEnd = -1
   const flush = () => {
-    if (!cluster.length) return
     const cols = cluster.reduce((m, c) => Math.max(m, c.col + 1), 1)
-    cluster.forEach((c) => placements.set(c.item.id, { col: c.col, cols }))
-    clusters.push({ cols, items: [...cluster] })
+    cluster.forEach((c) => out.set(c.item.id, { col: c.col, cols }))
     cluster = []
     clusterEnd = -1
   }
   for (const item of sorted) {
-    // Start a new group when this class begins after the current group ends.
     const start = toMinutes(item.start_time),
       end = toMinutes(item.end_time)
     if (cluster.length && start >= clusterEnd) flush()
@@ -63,307 +77,159 @@ function layoutDay(items: TimetableItem[]) {
     clusterEnd = Math.max(clusterEnd, end)
   }
   flush()
-  return { placements, clusters }
+  return out
 }
 
-// Receives timetable items and optional display settings; returns the weekly schedule as a React view.
+// Receives the classes to draw and returns the Monday-to-Sunday grid.
 export default function WeeklyTimetable({
   items,
   onSelect,
-  variant,
+  variant = 'admin',
 }: {
   items: TimetableItem[]
   onSelect?: (id: string) => void
-  variant?: 'admin' | 'my-schedule' | 'my-schedule-print'
+  variant?: TimetableVariant
 }) {
-  const adminSchedule = variant === 'admin'
-  const mySchedule =
-    variant === 'my-schedule' ||
-    variant === 'my-schedule-print' ||
-    adminSchedule
-  const printSchedule = variant === 'my-schedule-print'
-  const startMinute = mySchedule
-    ? toMinutes(SCHOOL_START)
-    : Math.min(
-        7,
-        ...items.map((i) => Math.floor(toMinutes(i.start_time) / 60)),
-      ) * 60
-  const endMinute = mySchedule
-    ? toMinutes(SCHOOL_END)
-    : Math.max(18, ...items.map((i) => Math.ceil(toMinutes(i.end_time) / 60))) *
-      60
-  const intervalMinutes = mySchedule ? 30 : 60
-  const pxPerHour = mySchedule ? (printSchedule ? 44 : 72) : PX_PER_HOUR
-  const timeGutterWidth = mySchedule ? 85 : 56
-  const gridTimes = Array.from(
-    {
-      length:
-        Math.floor((endMinute - startMinute) / intervalMinutes) +
-        (mySchedule ? 1 : 0),
-    },
-    (_, i) => startMinute + i * intervalMinutes,
+  const rowPx = ROW_PX[variant]
+
+  // Whole-slot range of the grid: the usual school day, widened if a class starts earlier or ends later.
+  const startMin =
+    Math.floor(
+      Math.min(MIN_START, ...items.map((i) => toMinutes(i.start_time))) / SLOT,
+    ) * SLOT
+  const endMin =
+    Math.ceil(
+      Math.max(MIN_END, ...items.map((i) => toMinutes(i.end_time))) / SLOT,
+    ) * SLOT
+  const slots = Array.from(
+    { length: (endMin - startMin) / SLOT },
+    (_, i) => startMin + i * SLOT,
   )
+  const height = slots.length * rowPx
+
   const showSunday = items.some((i) => i.day_of_week === 7)
-  const days = mySchedule && !adminSchedule ? 5 : showSunday ? 7 : 6
-  const gridTemplateColumns = `${timeGutterWidth}px repeat(${days}, ${printSchedule ? 'minmax(0, 1fr)' : '1fr'})`
-  const height = ((endMinute - startMinute) / 60) * pxPerHour
-  const gridLine = mySchedule ? 'border-slate-300' : 'border-slate-100'
-  const myScheduleRowHeight = pxPerHour / 2
+  // On screen Sunday only appears when there is a Sunday class; on paper the full Monday-Sunday week is always printed.
+  const cols = showSunday
+    ? 'grid-cols-[64px_repeat(7,1fr)]'
+    : 'grid-cols-[64px_repeat(6,1fr)] print:grid-cols-[64px_repeat(7,1fr)]'
+  const hideSunday = (day: number) =>
+    day === 7 && !showSunday ? 'hidden print:block' : ''
 
   return (
-    <div
-      className={`${
-        mySchedule
-          ? `${adminSchedule ? '' : 'my-schedule-print-timetable '}max-h-[70vh] overflow-auto`
-          : 'overflow-x-auto'
-      } rounded-xl border border-slate-200 bg-white`}
-    >
-      {mySchedule ? (
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white print:overflow-visible">
+      <div className="min-w-[760px] print:min-w-0">
         <div
-          className="grid min-w-[720px]"
-          style={{
-            gridTemplateColumns,
-            gridTemplateRows: `40px repeat(${gridTimes.length - 1}, ${myScheduleRowHeight}px) ${myScheduleRowHeight}px`,
-          }}
+          className={`grid ${cols} border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold text-slate-600`}
         >
-          <div
-            className={`sticky top-0 z-20 border-b border-r ${gridLine} bg-slate-50`}
-            style={{ gridColumn: 1, gridRow: 1 }}
-          />
-          {DAYS.slice(0, days).map((day, index) => (
-            <div
-              key={day}
-              className={`sticky top-0 z-20 border-l ${gridLine} bg-slate-50 py-2 text-center text-xs font-semibold text-slate-600`}
-              style={{ gridColumn: index + 2, gridRow: 1 }}
-            >
-              {day}
-            </div>
-          ))}
-          {gridTimes.slice(0, -1).map((minute, index) => (
-            <div
-              key={minute}
-              className={`flex items-start justify-end border-b border-r ${gridLine} my-schedule-time-label whitespace-nowrap pr-2 pt-1 text-right text-xs font-normal leading-none text-slate-600`}
-              style={{ gridColumn: 1, gridRow: index + 2 }}
-            >
-              {formatTime(
-                `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`,
-              )}
-            </div>
-          ))}
-          <div
-            className={`flex items-start justify-end border-r ${gridLine} my-schedule-time-label whitespace-nowrap pr-2 pt-1 text-right text-xs font-normal leading-none text-slate-600`}
-            style={{ gridColumn: 1, gridRow: gridTimes.length + 1 }}
-          >
-            {formatTime(
-              `${Math.floor(endMinute / 60)}:${String(endMinute % 60).padStart(2, '0')}`,
-            )}
+          <div className="py-2 text-[11px] font-medium text-slate-400">
+            Time
           </div>
-          {Array.from({ length: days }, (_, index) => index + 1).map((day) => {
-            const dayItems = items.filter((item) => item.day_of_week === day)
+          {DAYS.map((d, i) => (
+            <div
+              key={d}
+              className={`border-l border-slate-200 py-2 ${hideSunday(i + 1)}`}
+            >
+              {d}
+            </div>
+          ))}
+        </div>
+
+        <div className={`grid ${cols}`}>
+          {/* Time column: each label sits on the line where its 30-minute row begins. */}
+          <div className="relative" style={{ height }}>
+            {slots.map((m, i) => {
+              const onHour = m % 60 === 0
+              return (
+                <div
+                  key={m}
+                  className={`absolute inset-x-0 border-t pr-2 pt-0.5 text-right leading-none ${
+                    onHour
+                      ? 'border-slate-300 text-[11px] font-medium text-slate-600'
+                      : 'border-slate-100 text-[10px] text-slate-400'
+                  }`}
+                  style={{ top: i * rowPx, height: rowPx }}
+                >
+                  {labelFor(m)}
+                </div>
+              )
+            })}
+          </div>
+
+          {Array.from({ length: 7 }, (_, d) => d + 1).map((day) => {
+            const dayItems = items.filter((i) => i.day_of_week === day)
             const place = layoutDay(dayItems)
             return (
               <div
                 key={day}
-                className={`relative grid min-w-0 border-l ${gridLine}`}
-                style={{
-                  gridColumn: day + 1,
-                  gridRow: `2 / ${gridTimes.length + 1}`,
-                  gridTemplateRows: `repeat(${gridTimes.length - 1}, ${myScheduleRowHeight}px)`,
-                }}
+                className={`relative border-l border-slate-200 ${hideSunday(day)}`}
+                style={{ height }}
               >
-                {/* Grid lines: bottom layer (z-0) so class cards always paint above them. */}
-                {gridTimes.map((minute, index) => (
+                {slots.map((m, i) => (
                   <div
-                    key={minute}
-                    className={`pointer-events-none absolute inset-x-0 z-0 border-t ${gridLine}`}
-                    style={{ top: index * myScheduleRowHeight }}
+                    key={m}
+                    className={`absolute inset-x-0 border-t ${
+                      m % 60 === 0
+                        ? 'border-slate-300'
+                        : 'border-dashed border-slate-100'
+                    }`}
+                    style={{ top: i * rowPx }}
                   />
                 ))}
-                {/* Card layer: positioned + z-10 so it sits above the grid lines. */}
-                {place.clusters.map((cluster, clusterIndex) => (
-                  <div
-                    key={clusterIndex}
-                    className="pointer-events-none relative z-10 grid min-w-0"
-                    style={{
-                      gridColumn: 1,
-                      gridRow: '1 / -1',
-                      gridTemplateRows: `repeat(${gridTimes.length - 1}, ${myScheduleRowHeight}px)`,
-                      gridTemplateColumns: `repeat(${cluster.cols}, minmax(0, 1fr))`,
-                    }}
-                  >
-                    {cluster.items.map(({ item, col }) => {
-                      // Convert the meeting start and duration into timetable row positions.
-                      const startRow = Math.round(
-                        (toMinutes(item.start_time) - startMinute) /
-                          intervalMinutes,
-                      )
-                      // The card covers every row from its start-time row through the row labeled with its end time
-                      // (e.g. 1:00 PM to 4:00 PM fills the 1:00 PM ... 4:00 PM rows), clamped to the grid.
-                      const rowSpan =
-                        Math.round(
-                          (toMinutes(item.end_time) -
-                            toMinutes(item.start_time)) /
-                            intervalMinutes,
-                        ) + 1
-                      const rowStart = startRow + 1
-                      const rowEnd = Math.min(
-                        rowStart + rowSpan,
-                        gridTimes.length,
-                      )
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => onSelect?.(item.id)}
-                          className={`pointer-events-auto min-h-0 min-w-0 overflow-hidden rounded-md border-l-4 p-1.5 text-left text-[11px] leading-tight my-schedule-print-card flex flex-col justify-center ${colorFor(item.title)} ${onSelect ? 'cursor-pointer hover:shadow' : 'cursor-default'}`}
-                          style={{
-                            gridColumn: col + 1,
-                            gridRowStart: rowStart,
-                            gridRowEnd: rowEnd,
-                            height: '100%',
-                            margin: '0 2px',
-                          }}
-                          title={`${item.title} ${formatTime(item.start_time)}–${formatTime(item.end_time)}`}
+
+                {dayItems.map((i) => {
+                  const { col, cols: colCount } = place.get(i.id) ?? {
+                    col: 0,
+                    cols: 1,
+                  }
+                  const start = toMinutes(i.start_time)
+                  const end = toMinutes(i.end_time)
+                  // Top edge = start-time line, bottom edge = end-time line (1px inset keeps the grid lines visible).
+                  const top = ((start - startMin) / SLOT) * rowPx + 1
+                  const h = ((end - start) / SLOT) * rowPx - 2
+                  const time = `${formatTime(i.start_time)}–${formatTime(i.end_time)}`
+                  // Lines of text that fit in the card, most important first: the time is dropped first because the grid already shows it.
+                  const lines = [i.title, i.subtitle, i.detail, time].filter(
+                    Boolean,
+                  ) as string[]
+                  const fit = Math.max(1, Math.floor((h - 8) / LINE_PX))
+                  return (
+                    <button
+                      key={i.id}
+                      type="button"
+                      onClick={() => onSelect?.(i.id)}
+                      className={`absolute box-border overflow-hidden rounded-md border-l-4 px-1.5 py-1 text-left text-[11px] leading-[13px] ${colorFor(i.title)} ${onSelect ? 'cursor-pointer hover:shadow' : 'cursor-default'}`}
+                      style={{
+                        top,
+                        height: h,
+                        left: `calc(${(col / colCount) * 100}% + 2px)`,
+                        width: `calc(${100 / colCount}% - 4px)`,
+                      }}
+                      title={[i.title, i.subtitle, i.detail, time]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    >
+                      {lines.slice(0, fit).map((text, n) => (
+                        <div
+                          key={n}
+                          className={`truncate ${
+                            n === 0
+                              ? 'font-semibold text-slate-800'
+                              : text === time
+                                ? 'text-slate-500'
+                                : 'text-slate-600'
+                          }`}
                         >
-                          <div className="font-semibold text-slate-800">
-                            {item.title}
-                          </div>
-                          {item.subtitle && (
-                            <div className="truncate text-slate-600">
-                              {item.subtitle}
-                            </div>
-                          )}
-                          {item.detail && (
-                            <div className="truncate text-slate-500">
-                              {item.detail}
-                            </div>
-                          )}
-                          <div className="text-slate-500">
-                            {formatTime(item.start_time)}–
-                            {formatTime(item.end_time)}
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                ))}
+                          {text}
+                        </div>
+                      ))}
+                    </button>
+                  )
+                })}
               </div>
             )
           })}
-          {Array.from({ length: days }, (_, index) => index + 1).map((day) => (
-            <div
-              key={`footer-${day}`}
-              className={`border-l ${gridLine}`}
-              style={{ gridColumn: day + 1, gridRow: gridTimes.length + 1 }}
-            />
-          ))}
         </div>
-      ) : (
-        <div className="min-w-[720px]">
-          <div
-            className={`grid border-b ${gridLine} bg-slate-50 text-center text-xs font-semibold text-slate-600`}
-            style={{ gridTemplateColumns }}
-          >
-            <div />
-            {DAYS.slice(0, days).map((day) => (
-              <div key={day} className={`py-2 ${gridLine}`}>
-                {day}
-              </div>
-            ))}
-          </div>
-          <div className="grid" style={{ gridTemplateColumns }}>
-            <div
-              className="grid"
-              style={{
-                height,
-                gridTemplateRows: `repeat(${gridTimes.length - 1}, ${pxPerHour}px) 0px`,
-              }}
-            >
-              {gridTimes.map((minute) => (
-                <div
-                  key={minute}
-                  className="min-h-0 pr-2 pt-px text-right text-[11px] text-slate-400"
-                >
-                  {formatTime(
-                    `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`,
-                  )}
-                </div>
-              ))}
-            </div>
-            {Array.from({ length: days }, (_, index) => index + 1).map(
-              (day) => (
-                <div
-                  key={day}
-                  className={`relative border-l ${gridLine}`}
-                  style={{ height }}
-                >
-                  {gridTimes.map((minute) => (
-                    <div
-                      key={minute}
-                      className={`absolute inset-x-0 border-t ${gridLine}`}
-                      style={{ top: ((minute - startMinute) / 60) * pxPerHour }}
-                    />
-                  ))}
-                  {(() => {
-                    const dayItems = items.filter(
-                      (item) => item.day_of_week === day,
-                    )
-                    const place = layoutDay(dayItems)
-                    return dayItems.map((item) => {
-                      const { col, cols } = place.placements.get(item.id) ?? {
-                        col: 0,
-                        cols: 1,
-                      }
-                      // Convert the meeting's time range to pixel coordinates for the non-student grid.
-                      const top =
-                        ((toMinutes(item.start_time) - startMinute) / 60) *
-                        pxPerHour
-                      const itemHeight =
-                        ((toMinutes(item.end_time) -
-                          toMinutes(item.start_time)) /
-                          60) *
-                        pxPerHour
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => onSelect?.(item.id)}
-                          className={`absolute overflow-hidden rounded-md border-l-4 p-1.5 text-left text-[11px] leading-tight ${colorFor(item.title)} ${onSelect ? 'cursor-pointer hover:shadow' : 'cursor-default'}`}
-                          style={{
-                            top,
-                            height: Math.max(itemHeight - 2, 24),
-                            left: `calc(${(col / cols) * 100}% + 2px)`,
-                            width: `calc(${100 / cols}% - 4px)`,
-                          }}
-                          title={`${item.title} ${formatTime(item.start_time)}–${formatTime(item.end_time)}`}
-                        >
-                          <div className="font-semibold text-slate-800">
-                            {item.title}
-                          </div>
-                          {item.subtitle && (
-                            <div className="truncate text-slate-600">
-                              {item.subtitle}
-                            </div>
-                          )}
-                          {item.detail && (
-                            <div className="truncate text-slate-500">
-                              {item.detail}
-                            </div>
-                          )}
-                          <div className="text-slate-500">
-                            {formatTime(item.start_time)}–
-                            {formatTime(item.end_time)}
-                          </div>
-                        </button>
-                      )
-                    })
-                  })()}
-                </div>
-              ),
-            )}
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   )
 }

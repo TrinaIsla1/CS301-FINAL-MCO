@@ -155,8 +155,8 @@ export default function MyScheduleView({
   }
 
   return (
-    <div className="my-schedule-print-page">
-      <div className="my-schedule-screen-content">
+    <div>
+      <div>
         <PageHeader
           title="My Schedule"
           subtitle={
@@ -209,9 +209,20 @@ export default function MyScheduleView({
         {role === 'student' && (
           <StudentPrintMetadata
             semester={selectedSemester}
-            className="my-schedule-screen-metadata mb-4 text-sm text-slate-600"
+            className="no-print mb-4 text-sm text-slate-600"
           />
         )}
+
+        {/* Heading shown on paper only (the on-screen header is hidden when printing) */}
+        <div className="mb-3 hidden print:block">
+          <h1 className="text-lg font-bold text-slate-900">My Schedule</h1>
+          {role === 'student' && (
+            <StudentPrintMetadata
+              semester={selectedSemester}
+              className="text-xs text-slate-600"
+            />
+          )}
+        </div>
 
         {role === 'instructor' && all.length > 0 && (
           <div className="no-print mb-4 flex flex-wrap items-center gap-3">
@@ -276,31 +287,26 @@ export default function MyScheduleView({
           <Spinner />
         ) : schedule.error ? (
           <Alert>{(schedule.error as Error).message}</Alert>
-        ) : view === 'grid' ? (
-          <WeeklyTimetable items={items} variant="my-schedule" />
         ) : (
-          <ScheduleList
-            rows={rows}
-            showInstructor={role === 'student'}
-            showSection={role === 'instructor'}
-          />
+          <>
+            {/* One timetable only. In list view it stays hidden on screen but is still what gets printed. */}
+            <div
+              className={`print:break-inside-avoid ${view === 'grid' ? '' : 'hidden print:block'}`}
+            >
+              <WeeklyTimetable items={items} />
+            </div>
+            {view === 'list' && (
+              <div className="print:hidden">
+                <ScheduleList
+                  rows={rows}
+                  showInstructor={role === 'student'}
+                  showSection={role === 'instructor'}
+                />
+              </div>
+            )}
+          </>
         )}
       </div>
-
-      <div className="my-schedule-print-header">
-        <h1 className="my-schedule-print-title">My Schedule</h1>
-        {role === 'student' && (
-          <StudentPrintMetadata
-            semester={selectedSemester}
-            className="my-schedule-print-metadata"
-          />
-        )}
-      </div>
-      {!schedule.isLoading && !schedule.error && (
-        <div className="my-schedule-print-content">
-          <WeeklyTimetable items={items} variant="my-schedule-print" />
-        </div>
-      )}
     </div>
   )
 }

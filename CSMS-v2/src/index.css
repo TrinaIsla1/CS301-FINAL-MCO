@@ -1,15 +1,14 @@
-/* Sets the app theme and print styles for the schedule pages. */
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Green theme. The "navy" names are kept so every existing class turns green; "teal" is the lighter accent. */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-navy-50:  #f0fdf4;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --color-navy-50: #f0fdf4;
   --color-navy-100: #dcfce7;
   --color-navy-600: #15803d;
   --color-navy-700: #166534;
   --color-navy-900: #14532d;
-  --color-teal-50:  #f0fdf4;
+  --color-teal-50: #f0fdf4;
   --color-teal-200: #bbf7d0;
   --color-teal-400: #4ade80;
   --color-teal-500: #22c55e;
@@ -17,103 +16,21 @@
   --color-teal-700: #15803d;
 }
 
-body { @apply bg-green-50/40 text-slate-800 antialiased; }
-
-@page my-schedule {
-  size: 8.5in 13in;
-  margin: 10mm;
-}
-
-@media screen {
-  .my-schedule-print-header,
-  .my-schedule-print-content { display: none; }
+body {
+  @apply bg-green-50/40 text-slate-800 antialiased;
 }
 
 @media print {
-  .no-print { display: none !important; }
-  body { background: white; }
-
-  body:has(.my-schedule-print-page) {
-    background: #fff !important;
-    color: #000 !important;
-    margin: 0 !important;
-    overflow: visible !important;
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
   }
-
-  body:has(.my-schedule-print-page) main { padding: 0 !important; }
-
-  .my-schedule-print-page {
-    page: my-schedule;
-    width: 100% !important;
-    background: #fff !important;
-    color: #000 !important;
-    overflow: visible !important;
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
+  .no-print {
+    display: none !important;
   }
-
-  .my-schedule-print-page * { color: #000 !important; }
-  .my-schedule-print-page .my-schedule-time-label { color: #475569 !important; }
-  .my-schedule-screen-content { display: none !important; }
-
-  .my-schedule-print-header {
-    display: block !important;
-    box-sizing: border-box !important;
-    margin: 0 0 8px;
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow: hidden !important;
-    white-space: normal !important;
-  }
-
-  .my-schedule-print-title {
-    font-size: 20px;
-    font-weight: 600;
-  }
-
-  .my-schedule-print-metadata {
-    box-sizing: border-box !important;
-    margin-top: 4px;
-    font-size: 12px;
-    line-height: 1.25;
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow: hidden !important;
-    overflow-wrap: anywhere;
-    white-space: normal !important;
-  }
-
-  .my-schedule-print-content {
-    display: block !important;
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
-  }
-
-  .my-schedule-print-timetable,
-  .my-schedule-print-timetable > div {
-    box-sizing: border-box !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    height: auto !important;
-    max-height: none !important;
-    overflow: hidden !important;
-  }
-
-  .my-schedule-print-timetable {
-    transform: scale(1) !important;
-    box-sizing: border-box !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow: hidden !important;
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
-  }
-
-  .my-schedule-print-timetable .sticky { position: static !important; }
-
-  .my-schedule-print-card {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
+  body {
+    background: white;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

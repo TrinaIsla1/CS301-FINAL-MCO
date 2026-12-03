@@ -1,4 +1,4 @@
-// Lets administrators view, validate, add, edit, and archive class schedules.
+// Lets administrators view, validate, add, edit, archive, and delete class schedules.
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -7,12 +7,14 @@ import {
   CalendarDays,
   List,
   Pencil,
+  Trash2,
   Plus,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useSemesters } from '../../hooks/useSchedule'
 import {
   createSchedule,
+  deleteSchedule,
   listSchedules,
   setScheduleActive,
   updateSchedule,
@@ -104,14 +106,21 @@ export default function Schedules() {
     'rooms',
     'id, room_code, room_name, room_type, is_active',
   )
+  const programs = useLookup('programs', 'id, program_code, is_active')
+  const years = useLookup('year_levels', 'id, year_number, year_name')
 
   const [semesterId, setSemesterId] = useState('')
   const [view, setView] = useState<'list' | 'grid'>('list')
   const [fInstructor, setFInstructor] = useState('')
   const [fRoom, setFRoom] = useState('')
+  const [fProgram, setFProgram] = useState('')
+  const [fYear, setFYear] = useState('')
   const [fSection, setFSection] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<any | 'new' | null>(null)
+  // The schedule row waiting for delete confirmation (null when the dialog is closed).
+  const [toDelete, setToDelete] = useState<any | null>(null)
+  const [deleteError, setDeleteError] = useState('')
   const [form, setForm] = useState<typeof EMPTY>(EMPTY)
   const [error, setError] = useState('')
 
@@ -128,17 +137,109 @@ export default function Schedules() {
     queryFn: () => listSchedules(semesterId),
   })
 
-  const rows = useMemo(
+  // Section choices follow the chosen program and year level.
+  const sectionChoices = useMemo(
     () =>
-      (schedules.data ?? []).filter(
-        (r) =>
-          (showArchived || r.is_active) &&
-          (!fInstructor || r.instructor_id === fInstructor) &&
-          (!fRoom || r.room_id === fRoom) &&
-          (!fSection || r.section_id === fSection),
-      ),
-    [schedules.data, showArchived, fInstructor, fRoom, fSection],
+      (sections.data ?? [])
+        .filter(
+          (s) =>
+            (view === 'list' || s.is_active !== false) &&
+            (!fProgram || s.program_id === fProgram) &&
+            (!fYear || s.year_level_id === fYear),
+        )
+        .sort((a, b) => sectionLabel(a).localeCompare(sectionLabel(b))),
+    [sections.data, fProgram, fYear, view],
   )
+
+  // The timetable always shows ONE class (program + year + section), so there is no "All" choice in that view:
+  // whatever is missing or no longer matches is filled with the first available section.
+  useEffect(() => {
+    if (view !== 'grid' || !sections.data) return
+    const all = sections.data
+      .filter((s) => s.is_active !== false)
+      .sort((a, b) => sectionLabel(a).localeCompare(sectionLabel(b)))
+    const current = all.find((s) => s.id === fSection)
+    if (
+      current &&
+      current.program_id === fProgram &&
+      current.year_level_id === fYear
+    )
+      return
+    const pick =
+      all.find(
+        (s) =>
+          s.id === fSection ||
+          (s.program_id === fProgram && s.year_level_id === fYear),
+      ) ??
+      all.find((s) => s.program_id === fProgram) ??
+      all[0]
+    if (!pick) return
+    setFProgram(pick.program_id)
+    setFYear(pick.year_level_id)
+    setFSection(pick.id)
+  }, [view, sections.data, fProgram, fYear, fSection])
+
+  // Years that actually have a section in the chosen program (timetable view).
+  const yearChoices = useMemo(() => {
+    const ids = new Set(
+      (sections.data ?? [])
+        .filter(
+          (s) =>
+            s.is_active !== false && (!fProgram || s.program_id === fProgram),
+        )
+        .map((s) => s.year_level_id),
+    )
+    return [...(years.data ?? [])]
+      .filter((y) => view === 'list' || ids.has(y.id))
+      .sort((a, b) => a.year_number - b.year_number)
+  }, [years.data, sections.data, fProgram, view])
+
+  const rows = useMemo(() => {
+    const sectionById = new Map((sections.data ?? []).map((s) => [s.id, s]))
+    return (schedules.data ?? []).filter((r) => {
+      const sec = sectionById.get(r.section_id)
+      return (
+        (showArchived || r.is_active) &&
+        // The timetable shows one class only (program + year + section), so instructor/room filters apply to the list view.
+        (view === 'grid' || !fInstructor || r.instructor_id === fInstructor) &&
+        (view === 'grid' || !fRoom || r.room_id === fRoom) &&
+        (!fProgram || sec?.program_id === fProgram) &&
+        (!fYear || sec?.year_level_id === fYear) &&
+        (!fSection || r.section_id === fSection)
+      )
+    })
+  }, [
+    schedules.data,
+    sections.data,
+    showArchived,
+    view,
+    fInstructor,
+    fRoom,
+    fProgram,
+    fYear,
+    fSection,
+  ])
+
+  // Name of the class being shown, e.g. "BSCS 3-C", "BSCS Year 3" or "BSCS" (empty when nothing is filtered).
+  const selectedSection = (sections.data ?? []).find((s) => s.id === fSection)
+  const classTitle = fSection
+    ? selectedSection
+      ? sectionLabel(selectedSection)
+      : ''
+    : [
+        (programs.data ?? []).find((p) => p.id === fProgram)?.program_code,
+        fYear
+          ? `Year ${(years.data ?? []).find((y) => y.id === fYear)?.year_number}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+  // Takes no arguments and clears the program, year and section choices.
+  const clearClass = () => {
+    setFProgram('')
+    setFYear('')
+    setFSection('')
+  }
 
   const save = useMutation({
     mutationFn: async () => {
@@ -191,6 +292,16 @@ export default function Schedules() {
     onError: (e: Error) => alert(e.message),
   })
 
+  // Receives a schedule id and permanently deletes it, then refreshes the list.
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteSchedule(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['schedules'] })
+      setToDelete(null)
+    },
+    onError: (e: Error) => setDeleteError(e.message),
+  })
+
   // Receives a schedule or the new-record marker and loads its values into the form.
   const openForm = (row: any | 'new') => {
     setError('')
@@ -228,8 +339,8 @@ export default function Schedules() {
       start_time: r.start_time,
       end_time: r.end_time,
       title: r.subjects?.subject_code,
-      subtitle: `${r.instructors?.full_name} · ${r.rooms?.room_code}`,
-      detail: sectionLabel(r.sections),
+      subtitle: r.instructors?.full_name,
+      detail: r.rooms?.room_code,
     }))
 
   return (
@@ -244,7 +355,9 @@ export default function Schedules() {
         }
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className={`mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 ${view === 'grid' ? 'xl:grid-cols-4' : 'xl:grid-cols-6'}`}
+      >
         <select
           className={inputCls}
           value={semesterId}
@@ -260,43 +373,81 @@ export default function Schedules() {
         </select>
         <select
           className={inputCls}
+          value={fProgram}
+          onChange={(e) => {
+            setFProgram(e.target.value)
+            setFSection('')
+          }}
+          aria-label="Program"
+        >
+          {view === 'list' && <option value="">All programs</option>}
+          {[...(programs.data ?? [])]
+            .sort((a, b) => a.program_code.localeCompare(b.program_code))
+            .map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.program_code}
+              </option>
+            ))}
+        </select>
+        <select
+          className={inputCls}
+          value={fYear}
+          onChange={(e) => {
+            setFYear(e.target.value)
+            setFSection('')
+          }}
+          aria-label="Year level"
+        >
+          {view === 'list' && <option value="">All years</option>}
+          {yearChoices.map((y) => (
+            <option key={y.id} value={y.id}>
+              {y.year_name}
+            </option>
+          ))}
+        </select>
+        <select
+          className={inputCls}
           value={fSection}
           onChange={(e) => setFSection(e.target.value)}
           aria-label="Section"
         >
-          <option value="">All sections</option>
-          {(sections.data ?? []).map((s) => (
+          {view === 'list' && <option value="">All sections</option>}
+          {sectionChoices.map((s) => (
             <option key={s.id} value={s.id}>
               {sectionLabel(s)}
             </option>
           ))}
         </select>
-        <select
-          className={inputCls}
-          value={fInstructor}
-          onChange={(e) => setFInstructor(e.target.value)}
-          aria-label="Instructor"
-        >
-          <option value="">All instructors</option>
-          {(instructors.data ?? []).map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.full_name}
-            </option>
-          ))}
-        </select>
-        <select
-          className={inputCls}
-          value={fRoom}
-          onChange={(e) => setFRoom(e.target.value)}
-          aria-label="Room"
-        >
-          <option value="">All rooms</option>
-          {(rooms.data ?? []).map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.room_code}
-            </option>
-          ))}
-        </select>
+        {view === 'list' && (
+          <>
+            <select
+              className={inputCls}
+              value={fInstructor}
+              onChange={(e) => setFInstructor(e.target.value)}
+              aria-label="Instructor"
+            >
+              <option value="">All instructors</option>
+              {(instructors.data ?? []).map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.full_name}
+                </option>
+              ))}
+            </select>
+            <select
+              className={inputCls}
+              value={fRoom}
+              onChange={(e) => setFRoom(e.target.value)}
+              aria-label="Room"
+            >
+              <option value="">All rooms</option>
+              {(rooms.data ?? []).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.room_code}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
       </div>
 
       <div className="mb-3 flex items-center justify-between">
@@ -324,16 +475,40 @@ export default function Schedules() {
         </label>
       </div>
 
+      {classTitle && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-teal-200 bg-teal-50 px-4 py-2 text-sm">
+          <span className="font-semibold text-navy-900">
+            Showing schedule of {classTitle}
+          </span>
+          <span className="text-slate-600">
+            {rows.filter((r) => r.is_active).length} class meeting(s)
+          </span>
+          {view === 'list' && (
+            <button
+              onClick={clearClass}
+              className="text-teal-700 hover:underline"
+            >
+              Show all classes
+            </button>
+          )}
+        </div>
+      )}
+
       {schedules.isLoading || semesters.isLoading ? (
         <Spinner />
       ) : schedules.error ? (
         <Alert>{(schedules.error as Error).message}</Alert>
       ) : view === 'grid' ? (
-        <WeeklyTimetable
-          variant="admin"
-          items={timetableItems}
-          onSelect={(id) => openForm(rows.find((r) => r.id === id))}
-        />
+        fSection ? (
+          <WeeklyTimetable
+            items={timetableItems}
+            onSelect={(id) => openForm(rows.find((r) => r.id === id))}
+          />
+        ) : (
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-slate-500">
+            Choose a program, year level and section to see its timetable.
+          </div>
+        )
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-left text-sm">
@@ -398,6 +573,16 @@ export default function Schedules() {
                       ) : (
                         <ArchiveRestore className="h-4 w-4" />
                       )}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setDeleteError('')
+                        setToDelete(r)
+                      }}
+                      className="rounded p-1.5 text-red-500 hover:bg-red-50"
+                      aria-label="Delete this schedule"
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </td>
                 </tr>
@@ -525,19 +710,75 @@ export default function Schedules() {
               </div>
             </div>
             {error && <Alert>{error}</Alert>}
+            <div className="flex items-center justify-between gap-2 pt-2">
+              {editing !== 'new' ? (
+                <Button
+                  type="button"
+                  variant="danger"
+                  onClick={() => {
+                    setDeleteError('')
+                    setToDelete(editing)
+                    setEditing(null)
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" /> Delete
+                </Button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setEditing(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={save.isPending}>
+                  {save.isPending ? 'Saving…' : 'Save'}
+                </Button>
+              </div>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {toDelete && (
+        <Modal
+          title="Delete schedule"
+          onClose={() => !remove.isPending && setToDelete(null)}
+        >
+          <div className="space-y-3">
+            <p className="text-sm text-slate-700">
+              Permanently delete{' '}
+              <span className="font-semibold">
+                {toDelete.subjects?.subject_code}
+              </span>{' '}
+              ({dayName(toDelete.day_of_week)},{' '}
+              {formatTime(toDelete.start_time)} –{' '}
+              {formatTime(toDelete.end_time)}) for{' '}
+              {sectionLabel(toDelete.sections)}? This can't be undone. If you
+              only want to hide it, use Archive instead.
+            </p>
+            {deleteError && <Alert>{deleteError}</Alert>}
             <div className="flex justify-end gap-2 pt-2">
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => setEditing(null)}
+                onClick={() => setToDelete(null)}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={save.isPending}>
-                {save.isPending ? 'Saving…' : 'Save'}
+              <Button
+                type="button"
+                variant="danger"
+                onClick={() => remove.mutate(toDelete.id)}
+                disabled={remove.isPending}
+              >
+                {remove.isPending ? 'Deleting…' : 'Delete'}
               </Button>
             </div>
-          </form>
+          </div>
         </Modal>
       )}
     </div>
